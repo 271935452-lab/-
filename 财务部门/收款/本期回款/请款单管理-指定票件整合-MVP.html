@@ -816,7 +816,7 @@
       </section>
       <div class="form-grid" style="margin-bottom:12px">
         <div class="form-row" style="grid-column:span 4"><label>水单文件 <span class="req">*</span></label><input id="repaySlip" type="file" multiple accept=".jpg,.jpeg,.png,.pdf" /><div id="repaySlipList" style="margin-top:8px;width:100%"></div></div>
-        <div class="form-row"><label>水单确认金额合计 <span class="req">*</span></label><input id="repayAmount" type="number" min="0" step="0.01" readonly aria-label="水单确认金额合计" /></div>
+        <div class="form-row"><label>人民币结算金额合计 <span class="req">*</span></label><input id="repayAmount" type="number" min="0" step="0.01" readonly aria-label="人民币结算金额合计" /><small style="display:block;margin-top:4px;color:#8c8c8c">仅汇总各水单人民币结算金额；外币原币不可与人民币直接相加。</small></div>
         <!-- 账户原始值保留供匹配逻辑使用，展示统一合并到水单列表“账户核对”列。 -->
         <input id="repayAt" type="hidden" value="2026-11-10T10:00" /><span id="repayAtSource" data-source="upload" style="display:none">来源：待识别</span>
         <div class="form-row" style="display:none" aria-hidden="true"><label>当前水单付款账户</label><div style="display:flex;align-items:center;gap:6px"><input id="repayAccount" placeholder="水单识别后核对" style="min-width:0;flex:1" /><span id="repayAccountMatch"></span><button type="button" class="btn link" id="btnAddRepayAccount" style="display:none;white-space:nowrap">新增付款账户</button></div></div>
@@ -846,7 +846,7 @@
     <div class="modal-hd"><h3>财务放行配置</h3><button type="button" class="btn link" data-close="repayConfigMask">✕</button></div>
     <div class="modal-bd">
       <div class="form-row"><label>自动放行比例（确认金额 / 到期未结算账单） <span class="req">*</span></label><input id="repayReleaseRate" type="number" min="1" max="100" step="1" value="100" /><small style="display:block;margin-top:4px;color:#8c8c8c">水单确认金额 ÷ 到期未结算账单金额；低于该比例进入人工复核，达到或超过才自动放行。</small></div>
-      <div class="form-row" style="margin-top:12px"><label>水单确认金额可上下调整幅度（元）<span class="req">*</span></label><input id="repayAmountEditLimit" type="number" min="0" step="0.01" placeholder="请输入金额" /><small style="display:block;margin-top:4px;color:#8c8c8c">相对水单识别金额允许向上或向下调整的最大金额，超出后不能提交。</small></div>
+      <div class="form-row" style="margin-top:12px"><label>人民币结算金额可上下调整幅度（元）<span class="req">*</span></label><input id="repayAmountEditLimit" type="number" min="0" step="0.01" placeholder="请输入金额" /><small style="display:block;margin-top:4px;color:#8c8c8c">相对识别换算后的人民币结算金额，允许向上或向下调整的最大金额；超出后不能提交。原币币别、原币金额、结算汇率均可修改，修改后重算结算金额。</small></div>
     </div>
     <div class="modal-ft"><button type="button" class="btn" data-close="repayConfigMask">取消</button><button type="button" class="btn primary" id="btnRepayConfigSave">保存配置</button></div>
   </div>
@@ -2300,7 +2300,7 @@
     const paymentTimeText = paymentTimesQualified
       ? "付款时间用于自动核销候选过滤：每张水单仅比对付款时间后 48 小时内的真实流水。"
       : "存在未确认的系统付款时间，不能自动核销；请替换水单重新识别。";
-    judge.innerHTML = `<b>预核销放行判断：</b>水单确认金额 ${money(amount)} / 到期未结算账单 ${money(total)} = ${total > 0 ? (amount / total * 100).toFixed(2) : '0.00'}%；配置比例 ${repayReleaseRate}%<br>${resultText}${editText}<br><span style="font-size:11px;color:#595959">${channelText}<br>${paymentTimeText}</span><br><span style="display:inline-flex;gap:6px;margin-top:7px"><button type="button" class="btn" data-repay-scenario="enough">达到放行条件</button><button type="button" class="btn" data-repay-scenario="short">未达到放行条件</button></span>`;
+    judge.innerHTML = `<b>预核销放行判断：</b>人民币结算金额 ${money(amount)} / 到期未结算账单 ${money(total)} = ${total > 0 ? (amount / total * 100).toFixed(2) : '0.00'}%；配置比例 ${repayReleaseRate}%<br>${resultText}${editText}<br><span style="font-size:11px;color:#595959">${channelText}<br>${paymentTimeText}</span><br><span style="display:inline-flex;gap:6px;margin-top:7px"><button type="button" class="btn" data-repay-scenario="enough">达到放行条件</button><button type="button" class="btn" data-repay-scenario="short">未达到放行条件</button></span>`;
   }
 
   function currentRepayTime() {
@@ -2320,8 +2320,61 @@
     return repayAmountEditLimit != null && repaySlipItems.some(item => Math.abs(item.amount - item.originalAmount) > repayAmountEditLimit);
   }
 
+
+  function repaySystemRate(currency) {
+    if (!currency || currency === "CNY" || currency === "未识别") return 1;
+    if (currency === "USD") return 7.2;
+    return 1;
+  }
+  function repayCalcSettle(item) {
+    const cur = item.currency || "CNY";
+    const amt = Number(item.originalAmount) || 0;
+    if (cur === "未识别") { item.rate = null; item.rateSource = "未识别"; item.amount = null; return null; }
+    if (cur === "CNY") {
+      item.rate = 1;
+      item.rateSource = item.rateSource === "水单识别" ? "水单识别" : "本币无需汇率";
+      item.amount = Number(amt.toFixed(2));
+      return item.amount;
+    }
+    let rate = item.rate;
+    if (rate == null || rate === "" || Number(rate) <= 0) {
+      rate = repaySystemRate(cur);
+      item.rate = rate;
+      if (!item.rateSource || item.rateSource === "未识别") item.rateSource = "当前汇率";
+    }
+    item.amount = Number((amt * Number(rate)).toFixed(2));
+    return item.amount;
+  }
+  function repayEnsureFx(item, demoIndex) {
+    if (!item.currency) {
+      if (demoIndex % 3 === 1) {
+        item.currency = "USD";
+        item.originalCurrency = "USD";
+        item.rate = 7.2;
+        item.rateSource = "水单识别";
+        item.originalAmount = item.originalAmount || 1000;
+      } else if (demoIndex % 3 === 2) {
+        item.currency = "未识别";
+        item.originalCurrency = "未识别";
+        item.rate = null;
+        item.rateSource = "未识别";
+      } else {
+        item.currency = "CNY";
+        item.originalCurrency = "CNY";
+        item.rate = 1;
+        item.rateSource = "本币无需汇率";
+      }
+    }
+    if (item.originalCurrency == null) item.originalCurrency = item.currency;
+    repayCalcSettle(item);
+    return item;
+  }
+
   function syncRepaySlipTotal() {
-    const total = repaySlipItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const total = repaySlipItems.reduce((sum, item) => {
+      repayEnsureFx(item, 0);
+      return sum + (Number(item.amount) || 0);
+    }, 0);
     document.getElementById("repayAmount").value = total.toFixed(2);
     return total;
   }
@@ -2353,7 +2406,7 @@
     host.innerHTML = '<table style="width:100%;border-collapse:collapse;border:1px solid #d9e2ec;font-size:12px"><thead><tr style="background:#f7f9fb"><th style="padding:5px 7px;text-align:left"><input id="repaySlipCheckAll" type="checkbox" ' + (allChecked ? 'checked' : '') + ' title="全选水单"> 全选</th><th style="padding:5px 7px;text-align:left">水单</th><th style="padding:5px 7px;text-align:left">识别金额</th><th style="padding:5px 7px;text-align:left">确认金额</th><th style="padding:5px 7px;text-align:left">付款时间 / 来源</th><th style="padding:5px 7px;text-align:left">账户核对</th><th style="padding:5px 7px;text-align:left">操作</th></tr></thead><tbody>' + repaySlipItems.map((item, index) => { const payerMatched = accountMatched(item.payerAccount, knownPayerAccounts); const ourMatched = ourAccountMatched(item.ourAccount); const duplicateTag = duplicateIndexes.has(index) ? '<span class="tag warn" style="margin-left:4px">疑似重复</span>' : ''; return '<tr style="' + (index === repayActiveSlip ? 'background:#f0f8ff' : '') + '"><td style="padding:6px 7px"><input data-slip-selected="' + index + '" type="checkbox" ' + (item.checked ? 'checked' : '') + ' aria-label="选择第' + (index + 1) + '张水单"></td><td style="padding:6px 7px">第' + (index + 1) + '张　' + item.name + '</td><td style="padding:6px 7px">' + money(item.originalAmount) + '</td><td style="padding:4px 7px"><input data-slip-amount="' + index + '" type="number" min="0" step="0.01" value="' + Number(item.amount || 0).toFixed(2) + '" style="width:112px"></td><td style="padding:6px 7px"><span>' + (item.paidAt ? item.paidAt.replace("T", " ") : "—") + '</span>' + duplicateTag + '<span style="display:block;margin-top:2px;color:#8c8c8c">' + item.timeSource + '（系统只读）</span></td><td style="padding:4px 7px;min-width:235px"><div>付款：<input data-slip-payer="' + index + '" value="' + (item.payerAccount || '') + '" placeholder="非必填，可手输" ' + (payerMatched ? 'disabled title="账户已识别，不能编辑"' : '') + ' style="width:135px"> ' + (payerMatched ? '<span class="tag ok">已识别</span>' : '<span class="tag warn">未识别</span>') + '</div><div style="margin-top:4px">收款：<input data-slip-our="' + index + '" value="' + (item.ourAccount || '') + '" placeholder="非必填，可手输" ' + (ourMatched ? 'disabled title="账户已识别，不能编辑"' : '') + ' style="width:135px"> ' + (ourMatched ? '<span class="tag ok">已识别</span>' : '<span class="tag warn">未识别</span>') + '</div></td><td style="padding:4px 7px"><button type="button" class="btn link" data-slip-active="' + index + '">查看识别结果</button><button type="button" class="btn link" data-slip-remove="' + index + '" style="margin-left:6px;color:#d4380d">移除</button></td></tr>'; }).join('') + '</tbody></table><div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center"><button type="button" class="btn link" id="btnAddMoreSlip">＋ 继续添加水单</button><b>已勾选 ' + repaySlipItems.filter(item => item.checked).length + '/' + repaySlipItems.length + ' 张，水单合计：' + money(syncRepaySlipTotal()) + '</b></div>' + duplicateTip;
   }
 
-  /* 水单是本次付款的最小业务单位：备注随水单逐条录入、保存和回显。 */
+  /* 水单是本次付款的最小业务单位：备注随水单逐条录入、保存和回显。外币保留原币+人民币结算金额。 */
   function renderRepaySlipList() {
     const host = document.getElementById("repaySlipList");
     if (!host) return;
@@ -2361,22 +2414,30 @@
     const allChecked = repaySlipItems.every(item => item.checked);
     const duplicateIndexes = repayDuplicateSlipIndexes();
     const rows = repaySlipItems.map((item, index) => {
+      repayEnsureFx(item, index);
       const payerMatched = accountMatched(item.payerAccount, knownPayerAccounts);
       const ourMatched = ourAccountMatched(item.ourAccount);
       const duplicateTag = duplicateIndexes.has(index) ? '<span class="tag warn" style="margin-left:4px">疑似重复</span>' : '';
-      return `<tr style="${index === repayActiveSlip ? 'background:#f0f8ff' : ''}">
-        <td style="padding:6px 7px"><input data-slip-selected="${index}" type="checkbox" ${item.checked ? 'checked' : ''} aria-label="选择第${index + 1}张水单"></td>
-        <td style="padding:6px 7px">第${index + 1}张　${item.name}</td>
-        <td style="padding:6px 7px">${money(item.originalAmount)}</td>
-        <td style="padding:4px 7px"><input data-slip-amount="${index}" type="number" min="0" step="0.01" value="${Number(item.amount || 0).toFixed(2)}" style="width:112px"></td>
-        <td style="padding:6px 7px"><span>${item.paidAt ? item.paidAt.replace('T', ' ') : '—'}</span>${duplicateTag}<span style="display:block;margin-top:2px;color:#8c8c8c">${item.timeSource}（系统只读）</span></td>
-        <td style="padding:4px 7px"><input data-slip-remark="${index}" value="${item.paymentRemark || ''}" maxlength="200" placeholder="付款说明，最多 200 字" style="width:150px" aria-label="第${index + 1}张水单付款备注"></td>
-        <td style="padding:4px 7px;min-width:235px"><div>付款：<input data-slip-payer="${index}" value="${item.payerAccount || ''}" placeholder="非必填，可手输" ${payerMatched ? 'disabled title="账户已识别，不能编辑"' : ''} style="width:135px"> ${payerMatched ? '<span class="tag ok">已识别</span>' : '<span class="tag warn">未识别</span>'}</div><div style="margin-top:4px">收款：<input data-slip-our="${index}" value="${item.ourAccount || ''}" placeholder="非必填，可手输" ${ourMatched ? 'disabled title="账户已识别，不能编辑"' : ''} style="width:135px"> ${ourMatched ? '<span class="tag ok">已识别</span>' : '<span class="tag warn">未识别</span>'}</div></td>
+      const unrecognized = item.currency === "未识别";
+      const rateDisplay = item.currency === "CNY" ? "—" : (item.rate == null ? "" : Number(item.rate).toFixed(4));
+      const settleDisplay = unrecognized ? "—" : Number(item.amount || 0).toFixed(2);
+      const tip = unrecognized ? '<div style="margin-top:3px;color:#d46b08;font-size:11px">币别未识别，提交后转财务处理</div>' : "";
+      return `<tr style="${index === repayActiveSlip ? "background:#f0f8ff" : ""}">
+        <td style="padding:6px 7px"><input data-slip-selected="${index}" type="checkbox" ${item.checked ? "checked" : ""} aria-label="选择第${index + 1}张水单"></td>
+        <td style="padding:6px 7px">第${index + 1}张　${item.name}${tip}</td>
+        <td style="padding:4px 7px"><select data-slip-currency="${index}" style="width:88px"><option value="CNY" ${item.currency==="CNY"?"selected":""}>CNY</option><option value="USD" ${item.currency==="USD"?"selected":""}>USD</option><option value="未识别" ${unrecognized?"selected":""}>未识别</option></select><span style="display:block;margin-top:2px;color:#8c8c8c;font-size:11px">识别：${item.originalCurrency || "—"}</span></td>
+        <td style="padding:4px 7px"><input data-slip-original="${index}" type="number" min="0" step="0.01" value="${Number(item.originalAmount || 0).toFixed(2)}" style="width:100px"><span style="display:block;margin-top:2px;color:#8c8c8c;font-size:11px">原币金额</span></td>
+        <td style="padding:4px 7px"><input data-slip-rate="${index}" type="number" min="0" step="0.0001" value="${rateDisplay}" ${item.currency==="CNY"||unrecognized?"disabled":""} style="width:88px"><span style="display:block;margin-top:2px;color:#8c8c8c;font-size:11px">${item.rateSource || "—"}</span></td>
+        <td style="padding:4px 7px"><input data-slip-amount="${index}" type="number" min="0" step="0.01" value="${settleDisplay === "—" ? "" : settleDisplay}" ${unrecognized?"disabled placeholder=\"—\"":""} style="width:112px"><span style="display:block;margin-top:2px;color:#8c8c8c;font-size:11px">确认结算(CNY)</span></td>
+        <td style="padding:6px 7px"><span>${item.paidAt ? item.paidAt.replace("T", " ") : "—"}</span>${duplicateTag}<span style="display:block;margin-top:2px;color:#8c8c8c">${item.timeSource}（系统只读）</span></td>
+        <td style="padding:4px 7px"><input data-slip-remark="${index}" value="${item.paymentRemark || ""}" maxlength="200" placeholder="付款说明，最多 200 字" style="width:130px" aria-label="第${index + 1}张水单付款备注"></td>
+        <td style="padding:4px 7px;min-width:220px"><div>付款：<input data-slip-payer="${index}" value="${item.payerAccount || ""}" placeholder="非必填，可手输" ${payerMatched ? "disabled title=\"账户已识别，不能编辑\"" : ""} style="width:125px"> ${payerMatched ? '<span class="tag ok">已识别</span>' : '<span class="tag warn">未识别</span>'}</div><div style="margin-top:4px">收款：<input data-slip-our="${index}" value="${item.ourAccount || ""}" placeholder="非必填，可手输" ${ourMatched ? "disabled title=\"账户已识别，不能编辑\"" : ""} style="width:125px"> ${ourMatched ? '<span class="tag ok">已识别</span>' : '<span class="tag warn">未识别</span>'}</div></td>
         <td style="padding:4px 7px;white-space:nowrap"><button type="button" class="btn link" data-slip-active="${index}">查看识别结果</button><button type="button" class="btn link" data-slip-remove="${index}" style="margin-left:6px;color:#d4380d">移除</button></td>
       </tr>`;
-    }).join('');
-    const duplicateTip = duplicateIndexes.size ? `<div style="margin-top:6px;color:#d46b08;font-size:12px">提示：发现 ${duplicateIndexes.size} 张水单的识别金额和付款时间相同，疑似重复；仅提示，不影响提交，请核对。</div>` : '';
-    host.innerHTML = `<table style="width:100%;border-collapse:collapse;border:1px solid #d9e2ec;font-size:12px"><thead><tr style="background:#f7f9fb"><th style="padding:5px 7px;text-align:left"><input id="repaySlipCheckAll" type="checkbox" ${allChecked ? 'checked' : ''} title="全选水单"> 全选</th><th style="padding:5px 7px;text-align:left">水单</th><th style="padding:5px 7px;text-align:left">识别金额</th><th style="padding:5px 7px;text-align:left">确认金额</th><th style="padding:5px 7px;text-align:left">付款时间 / 来源</th><th style="padding:5px 7px;text-align:left">付款备注</th><th style="padding:5px 7px;text-align:left">账户核对</th><th style="padding:5px 7px;text-align:left">操作</th></tr></thead><tbody>${rows}</tbody></table><div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center"><button type="button" class="btn link" id="btnAddMoreSlip">＋ 继续添加水单</button><b>已勾选 ${repaySlipItems.filter(item => item.checked).length}/${repaySlipItems.length} 张，水单合计：${money(syncRepaySlipTotal())}</b></div>${duplicateTip}`;
+    }).join("");
+    const duplicateTip = duplicateIndexes.size ? `<div style="margin-top:6px;color:#d46b08;font-size:12px">提示：发现 ${duplicateIndexes.size} 张水单的识别金额和付款时间相同，疑似重复；仅提示，不影响提交，请核对。</div>` : "";
+    const fxTip = repaySlipItems.some(item => item.currency === "未识别") ? '<div style="margin-top:6px;color:#d46b08;font-size:12px">存在币别未识别水单：提交后进入已比对待核销，由财务确认币别与结算金额；若勾选申请放行，直接进入人工审批。</div>' : "";
+    host.innerHTML = `<table style="width:100%;border-collapse:collapse;border:1px solid #d9e2ec;font-size:12px"><thead><tr style="background:#f7f9fb"><th style="padding:5px 7px;text-align:left"><input id="repaySlipCheckAll" type="checkbox" ${allChecked ? "checked" : ""} title="全选水单"> 全选</th><th style="padding:5px 7px;text-align:left">水单</th><th style="padding:5px 7px;text-align:left">原币币别</th><th style="padding:5px 7px;text-align:left">原币金额</th><th style="padding:5px 7px;text-align:left">结算汇率</th><th style="padding:5px 7px;text-align:left">人民币结算金额</th><th style="padding:5px 7px;text-align:left">付款时间 / 来源</th><th style="padding:5px 7px;text-align:left">付款备注</th><th style="padding:5px 7px;text-align:left">账户核对</th><th style="padding:5px 7px;text-align:left">操作</th></tr></thead><tbody>${rows}</tbody></table><div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center"><button type="button" class="btn link" id="btnAddMoreSlip">＋ 继续添加水单</button><b>已勾选 ${repaySlipItems.filter(item => item.checked).length}/${repaySlipItems.length} 张，人民币结算合计：${money(syncRepaySlipTotal())}</b></div>${duplicateTip}${fxTip}`;
   }
 
   function activateRepaySlip(index) {
@@ -2408,7 +2469,7 @@
     const baseAmount = fileList.length ? Math.max(0, relationTotal - existingTotal) / fileList.length : 0;
     fileList.forEach((file, index) => {
       const amount = Math.max(0, baseAmount || 0);
-      repaySlipItems.push({ name:file.name || ('水单' + (repaySlipItems.length + index + 1)), amount, originalAmount:amount, paidAt:currentRepayTime(), timeSource:'水单上传时间', payerName:(repayRows()[0]?.name || '当前客户') + '付款主体', payerAccount:'6222 **** **** 9286', ourAccount:'6217 **** **** 0188', paymentRemark:'', checked:false });
+      const demoIndex = repaySlipItems.length + index; const slip = { name:file.name || ('水单' + (demoIndex + 1)), amount, originalAmount:amount, paidAt:currentRepayTime(), timeSource:'水单上传时间', payerName:(repayRows()[0]?.name || '当前客户') + '付款主体', payerAccount:'6222 **** **** 9286', ourAccount:'6217 **** **** 0188', paymentRemark:'', checked:false }; repayEnsureFx(slip, demoIndex); repaySlipItems.push(slip);
     });
     repayActiveSlip = Math.max(0, repaySlipItems.length - fileList.length);
     renderRepaySlipList();
@@ -2523,9 +2584,33 @@
   });
   document.getElementById("repaySlipList").addEventListener("input", e => {
     const amount = e.target.closest("[data-slip-amount]");
+    const original = e.target.closest("[data-slip-original]");
+    const rate = e.target.closest("[data-slip-rate]");
     const remark = e.target.closest("[data-slip-remark]");
     const payer = e.target.closest("[data-slip-payer]");
     const ours = e.target.closest("[data-slip-our]");
+    if (original) {
+      const item = repaySlipItems[Number(original.dataset.slipOriginal)];
+      if (!item) return;
+      item.originalAmount = Math.max(0, Number(original.value) || 0);
+      if (item.rateSource !== "业务修改") item.rateSource = item.rateSource || "当前汇率";
+      repayCalcSettle(item);
+      renderRepaySlipList();
+      syncRepaySlipTotal();
+      refreshRepayJudgement();
+      return;
+    }
+    if (rate) {
+      const item = repaySlipItems[Number(rate.dataset.slipRate)];
+      if (!item) return;
+      item.rate = Math.max(0, Number(rate.value) || 0);
+      item.rateSource = "业务修改";
+      repayCalcSettle(item);
+      renderRepaySlipList();
+      syncRepaySlipTotal();
+      refreshRepayJudgement();
+      return;
+    }
     if (amount) {
       const item = repaySlipItems[Number(amount.dataset.slipAmount)];
       if (!item) return;
@@ -2558,14 +2643,28 @@
     const all = e.target.closest("#repaySlipCheckAll");
     const selected = e.target.closest("[data-slip-selected]");
     const amount = e.target.closest("[data-slip-amount]");
+    const currency = e.target.closest("[data-slip-currency]");
     const payer = e.target.closest("[data-slip-payer]");
     const ours = e.target.closest("[data-slip-our]");
+    if (currency) {
+      const item = repaySlipItems[Number(currency.dataset.slipCurrency)];
+      if (item) {
+        item.currency = currency.value;
+        if (item.currency === "CNY") { item.rate = 1; item.rateSource = "本币无需汇率"; }
+        else if (item.currency === "未识别") { item.rate = null; item.rateSource = "未识别"; item.amount = null; }
+        else if (!item.rate || item.rateSource === "本币无需汇率" || item.rateSource === "未识别") {
+          item.rate = repaySystemRate(item.currency);
+          item.rateSource = "当前汇率";
+        }
+        repayCalcSettle(item);
+      }
+    }
     if (all) repaySlipItems.forEach(item => { item.checked = all.checked; });
     if (selected) {
       const item = repaySlipItems[Number(selected.dataset.slipSelected)];
       if (item) item.checked = selected.checked;
     }
-    if (payer || ours || all || selected || amount) {
+    if (payer || ours || all || selected || amount || currency) {
       syncActiveSlipAccountFields();
       renderRepaySlipList();
       refreshRepayJudgement();
