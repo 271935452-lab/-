@@ -1,0 +1,1390 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>开票管理(3)｜国内拖车 / 报关 / 港杂 / 国际运输</title>
+  <style>
+    :root { --blue:#1762bd; --deep:#0d57b4; --line:#c7cfd7; --orange:#ff9200; }
+    * { box-sizing:border-box; }
+    body { margin:0; font:12px Arial,"Microsoft YaHei",sans-serif; color:#243447; background:#fff; }
+    button,input,select,textarea { font:inherit; } button { cursor:pointer; }
+    a { color:#1762bd; text-decoration:none; } a:hover { text-decoration:underline; }
+    .shell { min-height:100vh; padding-left:54px; position:relative; }
+    .shell::before {
+      content:"IT(BT0022)  开票管理(3)";
+      position:fixed; inset:49px 0 0 54px; pointer-events:none; z-index:0;
+      background: repeating-linear-gradient(-28deg, transparent 0 160px, rgba(120,150,180,.045) 160px 320px);
+    }
+    .side { position:fixed; inset:0 auto 0 0; width:54px; background:var(--deep); color:#d8e9fb; text-align:center; z-index:2; }
+    .brand { height:49px; display:grid; place-items:center; color:#fff; border-bottom:1px solid #3f81cf; font-size:17px; font-weight:800; }
+    .nav { height:55px; padding-top:7px; font-size:11px; }
+    .nav b { display:block; font-size:17px; line-height:24px; }
+    .nav.active { background:#ff9700; color:#fff; border-radius:0 9px 9px 0; }
+    .top { height:49px; background:#1762bd; color:#fff; display:flex; align-items:center; padding:0 14px; gap:9px; position:relative; z-index:1; }
+    .tab { height:34px; padding:9px 15px; background:#2d70c4; border-radius:6px; white-space:nowrap; color:#fff; text-decoration:none; display:inline-flex; align-items:center; }
+    .tab:hover { text-decoration:none; filter:brightness(1.08); }
+    .tab.active { background:#ff9000; }
+    .search { margin-left:auto; width:240px; height:26px; border:0; border-radius:15px; padding:0 14px; }
+    .page { padding:0 8px 16px; position:relative; z-index:1; background:#fff; }
+    .kpi { display:flex; gap:8px; padding:8px; border-bottom:1px solid #e7eaee; flex-wrap:wrap; }
+    .kpi .box { flex:1; min-width:140px; border:1px solid var(--line); background:#f4f8fd; border-radius:3px; padding:6px 10px; }
+    .kpi .lab { color:#6b7c90; font-size:11px; }
+    .kpi .val { font-size:16px; font-weight:700; margin-top:2px; }
+    .filters { display:grid; grid-template-columns:repeat(6,minmax(140px,1fr)) 100px; gap:8px; padding:8px 10px; border-bottom:1px solid #e7eaee; }
+    .f label { display:block; margin:0 0 4px 2px; color:#435469; }
+    .f input,.f select { width:100%; height:29px; border:1px solid #d4dbe4; border-radius:3px; padding:0 8px; background:#fff; }
+    .fa { grid-column:7; grid-row:1 / span 2; display:flex; flex-direction:column; gap:5px; justify-content:center; }
+    .btn { height:27px; padding:0 10px; border:1px solid #2d70c4; background:#286bc0; color:#fff; border-radius:3px; white-space:nowrap; }
+    .btn.gray { background:#fff; color:#286bc0; }
+    .btn:disabled { opacity:.45; cursor:not-allowed; }
+    .btn.link { background:none; border:none; color:#1762bd; height:auto; padding:0 4px; }
+    .toolbar { padding:7px 8px; display:flex; gap:7px; flex-wrap:wrap; align-items:center; border-bottom:1px solid #e7eaee; }
+    .toolbar .selected { color:#5d7795; margin-right:auto; }
+    .status { padding:0 10px; display:flex; gap:18px; align-items:center; border-bottom:1px solid #ccd5df; background:#fff; }
+    .tabv {
+      border:0; background:transparent; padding:10px 0; color:#595959;
+      border-bottom:2px solid transparent; margin-bottom:-1px; border-radius:0; height:auto;
+    }
+    .tabv:hover { color:var(--blue); }
+    .tabv.active { color:var(--blue); border-bottom-color:var(--blue); font-weight:700; }
+    .gridwrap { border:1px solid #b7c0ca; overflow:auto; max-height:420px; background:#fff; }
+    table { border-collapse:collapse; width:max-content; min-width:100%; }
+    th,td { height:25px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:3px 7px; white-space:nowrap; text-align:left; font-size:11px; }
+    th { background:#eef2f5; color:#4e5965; font-weight:400; }
+    th.col-ops, td.col-ops {
+      position:sticky; right:0; z-index:2; min-width:96px; background:#fff;
+      box-shadow:-6px 0 8px rgba(15,35,52,.08); border-left:1px solid var(--line);
+    }
+    th.col-ops { background:#eef2f5; z-index:3; }
+    .muted { color:#8c8c8c; }
+    .link { color:#1762bd; background:transparent; border:0; padding:0; }
+    .tag { border-radius:3px; padding:1px 6px; font-size:11px; display:inline-block; border:1px solid #9dc8ed; color:#1762bd; background:#eff8ff; }
+    .t-green { color:#08764d; border-color:#a8ddb9; background:#eaf8f1; }
+    .t-yellow,.t-orange { color:#ad6800; border-color:#f4ce8d; background:#fff7e8; }
+    .t-red { color:#cf1322; border-color:#ffa39e; background:#fff1f0; }
+    .t-blue { color:#1762bd; border-color:#9dc8ed; background:#eff8ff; }
+    .t-purple { color:#722ed1; border-color:#d3adf7; background:#f9f0ff; }
+    .t-gray { color:#8c8c8c; border-color:#d9d9d9; background:#f5f5f5; }
+    .views { display:none; }
+    .views.active { display:block; }
+    .mk { display:inline-block; padding:0 4px; height:14px; line-height:12px; border-radius:2px; font-size:10px; font-weight:700; border:1px solid #ffa39e; color:#cf1322; background:#fff1f0; margin-left:3px; vertical-align:1px; }
+    .notice { border-radius:3px; padding:8px 10px; font-size:12px; margin:8px 0; }
+    .notice.warn { background:#fff7e6; border:1px solid #ffd591; color:#ad6800; }
+    .notice.info { background:#e6f7ff; border:1px solid #91d5ff; color:#096dd9; }
+    .drawer-mask { position:fixed; inset:0; background:rgba(23,40,59,.45); display:none; justify-content:flex-end; z-index:20; }
+    .drawer-mask.show { display:flex; }
+    .drawer { height:100%; width:860px; max-width:100%; background:#fff; display:flex; flex-direction:column; box-shadow:-4px 0 24px rgba(0,0,0,.18); }
+    .drawer-head { padding:12px 15px; background:#f4f7fa; border-bottom:1px solid #d6dde5; display:flex; gap:12px; align-items:center; }
+    .drawer-head h2 { font-size:15px; margin:0; }
+    .close { margin-left:auto; border:0; background:transparent; color:#667085; font-size:22px; line-height:1; }
+    .drawer-body { padding:14px 15px; overflow:auto; flex:1; }
+    .drawer-foot { padding:10px 15px; border-top:1px solid #d6dde5; display:flex; justify-content:flex-end; gap:8px; }
+    .section-title { font-weight:700; margin:14px 0 8px; color:#173d68; }
+    .section-title:first-child { margin-top:0; }
+    .info { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; background:#fafbfc; padding:10px; border:1px solid var(--line); border-radius:3px; }
+    .info label { display:block; font-size:11px; color:#6b7c90; margin-bottom:1px; }
+    .check-list { margin:0; padding:0; list-style:none; }
+    .check-list li { border:1px solid var(--line); border-radius:3px; padding:8px 10px; margin-bottom:6px; display:flex; align-items:center; gap:8px; }
+    .dot { width:8px; height:8px; border-radius:50%; background:#98a2b3; flex:none; }
+    .dot.ok { background:#52c41a; } .dot.warn { background:#faad14; } .dot.err { background:#ff4d4f; }
+    .mini-table { width:100%; min-width:0; }
+    .mini-table th,.mini-table td { padding:6px; white-space:normal; }
+    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .form-item label { display:block; font-size:12px; margin-bottom:4px; color:#435469; }
+    .form-item input,.form-item select,.form-item textarea { width:100%; border:1px solid #d4dbe4; border-radius:3px; padding:6px 8px; }
+    .form-item textarea { min-height:64px; resize:vertical; }
+    .full { grid-column:1/-1; }
+    .log { border-left:2px solid #d0d5dd; margin:8px 0 0 4px; padding-left:12px; }
+    .log div { margin-bottom:8px; }
+    .log time { font-size:11px; color:#8c8c8c; margin-right:5px; }
+    .toast { position:fixed; z-index:30; top:64px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.78); color:#fff; border-radius:4px; padding:8px 14px; display:none; }
+    .toast.show { display:block; }
+    .hidden { display:none!important; }
+    .empty { padding:40px; text-align:center; color:#bfbfbf; }
+    @media(max-width:1100px){
+      .filters{grid-template-columns:repeat(3,minmax(140px,1fr)) 100px;}
+      .fa{grid-column:4;grid-row:1/span 4;}
+      .form-row,.info{grid-template-columns:1fr;}
+    }
+
+  </style>
+</head>
+<body>
+<aside class="side">
+  <div class="brand">TX</div>
+  <div class="nav"><b>◉</b>首页</div>
+  <div class="nav"><b>▦</b>企业</div>
+  <div class="nav"><b>🚚</b>运单</div>
+  <div class="nav"><b>▣</b>客服</div>
+  <div class="nav"><b>⚙</b>操作</div>
+  <div class="nav"><b>●</b>海外</div>
+  <div class="nav active"><b>¥</b>财务</div>
+</aside>
+
+<main class="shell">
+  <header class="top">
+    <a class="tab" href="./3.1-模块导航.html" onclick="location.assign(this.href);return false;">3.1导航</a>
+    <a class="tab" href="./3.0-模块导航.html" onclick="location.assign(this.href);return false;">3.0导航</a>
+    <a class="tab active" href="./财务开票-拖车费-MVP.html" onclick="location.assign(this.href);return false;">开票管理(3) ×</a>
+    <a class="tab" href="./请款单管理-指定票件整合-MVP.html" onclick="location.assign(this.href);return false;">请款单(3) ×</a>
+    <a class="tab" href="./财务开票-数电普票模版预览-MVP.html" onclick="location.assign(this.href);return false;">数电普票 ×</a>
+    <a class="tab" href="./客户管理-中信保合同账期-MVP.html" onclick="location.assign(this.href);return false;">客户管理(3) ×</a>
+    <a class="tab" href="./付款管理-报关抵扣导入-MVP.html" onclick="location.assign(this.href);return false;">付款管理(3) ×</a>
+    <a class="tab" href="./收款管理-自动核销与人工核销-MVP.html" onclick="location.assign(this.href);return false;">收款管理(3) ×</a>
+    <input class="search" placeholder="菜单搜索" />
+    <b>IT(BT0022)</b>
+    <span>🔔99+</span>
+  </header>
+
+  <section class="page" id="SCR-INV-001">
+    <div class="kpi" aria-label="开票汇总">
+      <div class="box" style="cursor:pointer" onclick="switchInvView('audit')"><div class="lab">待财务审核</div><div class="val" id="nAudit">4</div></div>
+      <div class="box"><div class="lab">可申请金额</div><div class="val" id="nEstimate">CNY 12,860.00</div></div>
+      <div class="box" style="cursor:pointer" onclick="switchInvView('issued')"><div class="lab">待导出税务</div><div class="val" id="nPublish">2</div></div>
+    </div>
+    <div id="splitSourceBanner" class="notice warn" style="display:none"></div>
+    <div id="flowBoard" style="display:none"></div>
+
+    <div class="status" id="invViewTabs" aria-label="开票视图">
+      <button type="button" class="tabv active" data-view="audit" onclick="switchInvView('audit')">财务审核</button>
+      <button type="button" class="tabv" data-view="issued" onclick="switchInvView('issued')">开票申请 / 税务导出</button>
+    </div>
+
+        <div id="pending" class="hidden" aria-hidden="true">
+      <span id="selectedText"></span>
+      <input type="checkbox" id="checkAll" checked />
+      <table style="display:none"><thead></thead><tbody id="feeRows">
+                  <tr data-id="F001" data-amount="6360" data-fee="trailer"><td><input class="rowcheck" type="checkbox" checked aria-label="选择 F001" /></td><td><button class="link" onclick="openDetail('F001')">示例直客 A · CUS-202609-001</button></td><td>CONT-***001</td><td><span class="tag t-blue">国内拖车</span></td><td>示例提货服务商 A</td><td>粤B·***98</td><td>东莞</td><td>深圳</td><td>示例拖车服务商 C</td><td>浙G·***16</td><td>东莞</td><td>宁波</td><td>示例调拨服务商 B</td><td>粤B·***52</td><td>宁波</td><td>宁波</td><td>家居用品</td><td></td><td></td><td><b>CNY 6,360.00</b></td><td>9%</td><td><span class="tag t-gray status-risk">—</span></td></tr>
+                  <tr data-id="F002" data-amount="1500" data-fee="trailer"><td><input class="rowcheck" type="checkbox" aria-label="选择 F002" /></td><td><button class="link" onclick="openDetail('F002')">示例直客 A · CUS-202609-002</button></td><td>CONT-***002</td><td><span class="tag t-blue">国内拖车</span></td><td></td><td></td><td></td><td></td><td>示例拖车服务商 C</td><td>浙G·***16</td><td>佛山</td><td>上海</td><td></td><td></td><td></td><td></td><td>日用百货</td><td></td><td></td><td><b>CNY 1,500.00</b></td><td>9%</td><td><span class="tag t-gray status-risk">—</span></td></tr>
+                  <tr data-id="F003" data-amount="3360" data-fee="trailer"><td><input class="rowcheck" type="checkbox" aria-label="选择 F003" /></td><td><button class="link" onclick="openDetail('F003')">示例直客 B · CUS-202609-003</button></td><td>CONT-***003</td><td><span class="tag t-blue">国内拖车 · 公司车</span></td><td>示例提货服务商 A</td><td>粤B·***98</td><td>东莞</td><td>深圳</td><td>示例拖车服务商 C</td><td>浙G·***16</td><td>东莞</td><td>宁波</td><td></td><td></td><td></td><td></td><td>家具配件</td><td></td><td></td><td><b>CNY 3,360.00</b></td><td>9%</td><td><span class="tag t-yellow status-risk">提示</span></td></tr>
+                  <tr data-id="F007" data-amount="800" data-fee="trailer-hl"><td><input class="rowcheck" type="checkbox" aria-label="选择 F007" /></td><td><button class="link" onclick="openDetail('F007')">示例直客 A · CUS-202609-005</button></td><td>CONT-***005</td><td><span class="tag t-blue">国内拖车 · 货拉拉</span></td><td></td><td></td><td></td><td></td><td>货拉拉</td><td></td><td>深圳</td><td>广州</td><td></td><td></td><td></td><td></td><td>电子配件</td><td></td><td></td><td><b>CNY 800.00</b></td><td>6%</td><td><span class="tag t-gray status-risk">—</span></td></tr>
+                  <tr data-id="F008" data-amount="1200" data-fee="trailer"><td><input class="rowcheck" type="checkbox" aria-label="选择 F008" /></td><td><button class="link" onclick="openDetail('F008')">示例直客 D · CUS-202609-006</button></td><td>CONT-***006</td><td><span class="tag t-blue">国内拖车 · 公司车</span></td><td></td><td></td><td></td><td></td><td></td><td>粤A·***01</td><td>中山</td><td>深圳</td><td>示例调拨服务商 B</td><td>粤B·***52</td><td>深圳</td><td>深圳</td><td></td><td></td><td></td><td><b>CNY 1,200.00</b></td><td>9%</td><td><span class="tag t-gray status-risk">—</span></td></tr>
+                  <tr data-id="F004" data-amount="500" data-fee="customs"><td><input class="rowcheck" type="checkbox" aria-label="选择 F004" /></td><td><button class="link" onclick="openDetail('F004')">示例直客 B · CUS-202609-003</button></td><td>CONT-***003</td><td><span class="tag t-purple">国内报关</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td>家具配件</td><td>示例报关行 · 深港通</td><td>CUSDEC-202609-001、CUSDEC-202609-002</td><td><b>CNY 500.00</b></td><td>6%</td><td><span class="tag t-yellow status-risk">提示</span></td></tr>
+                  <tr data-id="F005" data-amount="300" data-fee="port"><td><input class="rowcheck" type="checkbox" aria-label="选择 F005" /></td><td><button class="link" onclick="openDetail('F005')">示例直客 D · CUS-202609-004</button></td><td>CONT-***004</td><td><span class="tag t-purple">国内港杂</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td>厨房用品</td><td></td><td></td><td><b>CNY 300.00</b></td><td>6%</td><td><span class="tag t-gray status-risk">—</span></td></tr>
+                  <tr data-id="F006" data-amount="9860" data-fee="intl"><td><input class="rowcheck" type="checkbox" aria-label="选择 F006" /></td><td><button class="link" onclick="openDetail('F006')">示例直客 A · CUS-202609-001</button></td><td>CONT-***001</td><td><span class="tag t-green">国际运输</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td>家居用品</td><td></td><td></td><td><b>CNY 9,860.00</b></td><td>免税</td><td><span class="tag t-gray status-risk">—</span></td></tr>
+                </tbody></table>
+    </div>
+<div class="views active" id="audit">
+            <div class="toolbar">
+              <span class="selected" id="auditSelectedText">已选 0 笔</span>
+              <span class="mk" title="3.0">3</span>
+              <button class="btn" id="btnOpenSnapshot" onclick="openBillSplitInvoice()">账单拆分申请</button>
+              <button class="btn gray" onclick="auditUrge()">催办加急</button>
+              <button class="btn" onclick="auditSelected()">税务发票审核</button>
+            </div>
+            <div class="gridwrap">
+              <table aria-label="财务待审核列表"><thead><tr>
+                <th><input type="checkbox" id="auditCheckAll" aria-label="全选" onclick="toggleAuditAll(this)" /></th>
+                <th>开票申请单号</th>
+                <th>客户 / 发票抬头</th>
+                <th>来源请款单</th>
+                <th>费用类型汇总</th>
+                <th>费用行数</th>
+                <th>申请合计金额</th>
+                <th>币种</th>
+                <th>抬头风险</th>
+                <th>提交时间</th>
+                <th class="col-ops">操作</th>
+              </tr></thead>
+              <tbody id="auditRows">
+                <tr data-app="INV-REQ-202609-018" data-title="深圳市某某贸易有限公司" data-amount="CNY 6,360.00" data-fee="国内拖车">
+                  <td><input class="auditcheck" type="checkbox" aria-label="选择 INV-REQ-202609-018" onchange="syncAuditSelected()" /></td>
+                  <td>INV-REQ-202609-018</td>
+                  <td>示例直客 A / 深圳市某某贸易有限公司</td>
+                  <td>QK-202609-1008</td>
+                  <td>国内拖车</td>
+                  <td>1</td>
+                  <td><b>CNY 6,360.00</b></td>
+                  <td>CNY</td>
+                  <td><span class="tag t-gray">—</span></td>
+                  <td>2026-09-22 09:40</td>
+                  <td class="col-ops"><button class="link" onclick="openAudit('INV-REQ-202609-018')">税务发票审核</button></td>
+                </tr>
+                <tr data-app="INV-REQ-202609-020" data-title="深圳市某某贸易有限公司" data-amount="CNY 3,860.00" data-fee="国内拖车 · 国内报关">
+                  <td><input class="auditcheck" type="checkbox" aria-label="选择 INV-REQ-202609-020" onchange="syncAuditSelected()" /></td>
+                  <td>INV-REQ-202609-020</td>
+                  <td>示例直客 B / 深圳市某某贸易有限公司</td>
+                  <td>QK-202609-1010</td>
+                  <td>国内拖车 · 国内报关</td>
+                  <td>2</td>
+                  <td><b>CNY 3,860.00</b></td>
+                  <td>CNY</td>
+                  <td><span class="tag t-yellow">提示</span></td>
+                  <td>2026-09-23 10:05</td>
+                  <td class="col-ops"><button class="link" onclick="openAudit('INV-REQ-202609-020')">税务发票审核</button></td>
+                </tr>
+                <tr data-app="INV-REQ-202609-017" data-title="深圳市某某贸易有限公司" data-amount="CNY 800.00" data-fee="国内拖车">
+                  <td><input class="auditcheck" type="checkbox" aria-label="选择 INV-REQ-202609-017" onchange="syncAuditSelected()" /></td>
+                  <td>INV-REQ-202609-017</td>
+                  <td>示例直客 A / 深圳市某某贸易有限公司</td>
+                  <td>QK-202609-1011</td>
+                  <td>国内拖车</td>
+                  <td>1</td>
+                  <td><b>CNY 800.00</b></td>
+                  <td>CNY</td>
+                  <td><span class="tag t-gray">—</span></td>
+                  <td>2026-09-21 16:30</td>
+                  <td class="col-ops"><button class="link" onclick="openAudit('INV-REQ-202609-017')">税务发票审核</button></td>
+                </tr>
+                <tr data-app="INV-REQ-202609-021" data-title="深圳市某某贸易有限公司" data-amount="CNY 12,860.40" data-fee="国内拖车 · 国内报关 · 国际运输">
+                  <td><input class="auditcheck" type="checkbox" aria-label="选择 INV-REQ-202609-021" onchange="syncAuditSelected()" /></td>
+                  <td>INV-REQ-202609-021</td>
+                  <td>示例直客 A / 深圳市某某贸易有限公司</td>
+                  <td>QK-202609-1001</td>
+                  <td>国内拖车 · 国内报关 · 国际运输</td>
+                  <td>3</td>
+                  <td><b>CNY 12,860.40</b></td>
+                  <td>CNY</td>
+                  <td><span class="tag t-yellow">提示</span></td>
+                  <td>2026-09-23 14:20</td>
+                  <td class="col-ops"><button class="link" onclick="openAudit('INV-REQ-202609-021')">税务发票审核</button></td>
+                </tr>
+              </tbody>
+              </table>
+            </div>
+          </div>
+    <div class="views" id="issued">
+            <div class="toolbar">
+              <span class="selected" id="issuedSelectedText">已选 0 笔</span>
+              <button class="btn gray" onclick="issuedTaxPreview()">税务发票预览</button>
+              <button class="btn" onclick="issuedTaxExport()">导出取值</button>
+              <button class="btn gray" onclick="issuedPublish()">发布结果</button>
+            </div>
+            <div class="gridwrap"><table><thead><tr>
+              <th><input type="checkbox" id="issuedCheckAll" aria-label="全选" onclick="toggleIssuedAll(this)" /></th>
+              <th>开票申请单号</th>
+              <th>客户 / 发票抬头</th>
+              <th>来源请款单</th>
+              <th>费用类型汇总</th>
+              <th>费用行数</th>
+              <th>申请合计金额</th>
+              <th>申请状态</th>
+              <th>税务导出</th>
+              <th>申请时间</th>
+              <th class="col-ops">操作</th>
+            </tr></thead><tbody id="issuedRows">
+              <tr data-app="INV-REQ-202609-008" data-title="腾信示例贸易" data-amount="CNY 2,150.00" data-fee="国内拖车 · 国内港杂">
+                <td><input class="issuedcheck" type="checkbox" aria-label="选择 INV-REQ-202609-008" onchange="syncIssuedSelected()" /></td>
+                <td>INV-REQ-202609-008</td>
+                <td>示例直客 C / 抬头·腾信示例贸易</td>
+                <td>QK-202609-0918</td>
+                <td>国内拖车 · 国内港杂</td>
+                <td>2</td>
+                <td><b>CNY 2,150.00</b></td>
+                <td><span class="tag t-green">财务审核通过</span></td>
+                <td><span class="tag t-yellow export-st">待导出</span></td>
+                <td>2026-09-19 10:20</td>
+                <td class="col-ops"><button class="link" onclick="openTaxPreview('INV-REQ-202609-008','腾信示例贸易','CNY 2,150.00','国内拖车')">预览</button> <button class="link" onclick="openTaxExport('INV-REQ-202609-008','腾信示例贸易','CNY 2,150.00','国内拖车')">导出</button></td>
+              </tr>
+              <tr data-app="INV-REQ-202609-009" data-title="深圳市某某贸易有限公司" data-amount="CNY 500.00" data-fee="国内报关">
+                <td><input class="issuedcheck" type="checkbox" aria-label="选择 INV-REQ-202609-009" onchange="syncIssuedSelected()" /></td>
+                <td>INV-REQ-202609-009</td>
+                <td>示例直客 B / 深圳市某某贸易</td>
+                <td>QK-202609-0920</td>
+                <td>国内报关</td>
+                <td>1</td>
+                <td><b>CNY 500.00</b></td>
+                <td><span class="tag t-green">财务审核通过</span></td>
+                <td><span class="tag t-yellow export-st">待导出</span></td>
+                <td>2026-09-20 11:05</td>
+                <td class="col-ops"><button class="link" onclick="openTaxPreview('INV-REQ-202609-009','深圳市某某贸易有限公司','CNY 500.00','国内报关')">预览</button> <button class="link" onclick="openTaxExport('INV-REQ-202609-009','深圳市某某贸易有限公司','CNY 500.00','国内报关')">导出</button></td>
+              </tr>
+            </tbody></table></div>
+          </div>
+  </section>
+</main>
+
+<div class="drawer-mask" id="drawerMask" aria-hidden="true"><section class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle"><header class="drawer-head"><h2 id="drawerTitle">明细</h2><button class="close" aria-label="关闭" onclick="closeDrawer()">×</button></header><div class="drawer-body" id="drawerBody"></div><footer class="drawer-foot" id="drawerFoot"></footer></section></div>
+<div class="toast" role="status" id="toast"></div>
+<script>
+    const state={selected:new Set(['F001']),confirmed:false,verified:false,issued:false};
+    const COMPANY_PLATES=['粤B·***98','粤B·***52','浙G·***16','粤A·***01'];
+    const rowInfo={
+      F001:{type:'国内拖车',fee:'trailer',order:'CUS-202609-001',customer:'示例直客 A',container:'CONT-***001',amount:'CNY 6,360.00',tax:'9%',goods:'家居用品',customsBroker:'',customsNo:'',freightTotal:63600,formula:'总运费×10%',
+        pickupProvider:'示例提货服务商 A',pickupPlate:'粤B·***98',pickupFrom:'东莞',pickupTo:'深圳',
+        trailerProvider:'示例拖车服务商 C',trailerPlate:'浙G·***16',trailerFrom:'东莞',trailerTo:'宁波',
+        transferProvider:'示例调拨服务商 B',transferPlate:'粤B·***52',transferFrom:'宁波',transferTo:'宁波'},
+      F002:{type:'国内拖车',fee:'trailer',order:'CUS-202609-002',customer:'示例直客 A',container:'CONT-***002',amount:'CNY 1,500.00',tax:'9%',goods:'日用百货',customsBroker:'',customsNo:'',freightTotal:15000,formula:'总运费×10%',
+        pickupProvider:'',pickupPlate:'',pickupFrom:'',pickupTo:'',
+        trailerProvider:'示例拖车服务商 C',trailerPlate:'浙G·***16',trailerFrom:'佛山',trailerTo:'上海',
+        transferProvider:'',transferPlate:'',transferFrom:'',transferTo:''},
+      F003:{type:'国内拖车 · 公司车',fee:'trailer',order:'CUS-202609-003',customer:'示例直客 B',container:'CONT-***003',amount:'CNY 3,360.00',tax:'9%',goods:'家具配件',customsBroker:'',customsNo:'',freightTotal:33600,formula:'总运费×10%',
+        pickupProvider:'示例提货服务商 A',pickupPlate:'粤B·***98',pickupFrom:'东莞',pickupTo:'深圳',
+        trailerProvider:'示例拖车服务商 C',trailerPlate:'浙G·***16',trailerFrom:'东莞',trailerTo:'宁波',
+        transferProvider:'',transferPlate:'',transferFrom:'',transferTo:''},
+      F007:{type:'国内拖车 · 货拉拉',fee:'trailer-hl',order:'CUS-202609-005',customer:'示例直客 A',container:'CONT-***005',amount:'CNY 800.00',tax:'6%',goods:'电子配件',customsBroker:'',customsNo:'',freightTotal:8000,formula:'总运费×10%',
+        pickupProvider:'',pickupPlate:'',pickupFrom:'',pickupTo:'',
+        trailerProvider:'货拉拉',trailerPlate:'',trailerFrom:'深圳',trailerTo:'广州',
+        transferProvider:'',transferPlate:'',transferFrom:'',transferTo:''},
+      F008:{type:'国内拖车 · 公司车',fee:'trailer',order:'CUS-202609-006',customer:'示例直客 D',container:'CONT-***006',amount:'CNY 1,200.00',tax:'9%',goods:'',customsBroker:'',customsNo:'',freightTotal:12000,formula:'总运费×10%',
+        pickupProvider:'',pickupPlate:'',pickupFrom:'',pickupTo:'',
+        trailerProvider:'',trailerPlate:'粤A·***01',trailerFrom:'中山',trailerTo:'深圳',
+        transferProvider:'示例调拨服务商 B',transferPlate:'粤B·***52',transferFrom:'深圳',transferTo:'深圳'},
+      F004:{type:'国内报关',fee:'customs',order:'CUS-202609-003',customer:'示例直客 B',container:'CONT-***003',amount:'CNY 500.00',tax:'6%',goods:'家具配件',customsBroker:'示例报关行 · 深港通',customsNo:'CUSDEC-202609-001、CUSDEC-202609-002',tickets:1,unit:500,formula:'票数×单价',
+        pickupProvider:'',pickupPlate:'',pickupFrom:'',pickupTo:'',trailerProvider:'',trailerPlate:'',trailerFrom:'',trailerTo:'',transferProvider:'',transferPlate:'',transferFrom:'',transferTo:''},
+      F005:{type:'国内港杂',fee:'port',order:'CUS-202609-004',customer:'示例直客 D',container:'CONT-***004',amount:'CNY 300.00',tax:'6%',goods:'厨房用品',customsBroker:'',customsNo:'',freightTotal:15000,formula:'总运费×2%',
+        pickupProvider:'',pickupPlate:'',pickupFrom:'',pickupTo:'',trailerProvider:'',trailerPlate:'',trailerFrom:'',trailerTo:'',transferProvider:'',transferPlate:'',transferFrom:'',transferTo:''},
+      F006:{type:'国际运输',fee:'intl',order:'CUS-202609-001',customer:'示例直客 A',container:'CONT-***001',amount:'CNY 9,860.00',tax:'免税',goods:'家居用品',customsBroker:'',customsNo:'',freightTotal:63600,receivable:46840,trailerAmt:6360,customsAmt:500,portAmt:40,formula:'总运费−应收−拖车−报关−港杂',
+        pickupProvider:'',pickupPlate:'',pickupFrom:'',pickupTo:'',trailerProvider:'',trailerPlate:'',trailerFrom:'',trailerTo:'',transferProvider:'',transferPlate:'',transferFrom:'',transferTo:''}
+    };
+    function cellOrEmpty(v){return (v==null||String(v).trim()===''||v==='—')?'':String(v).trim()}
+    function emptyOr(v){return cellOrEmpty(v)||'<span class="muted">（空）</span>'}
+    /** 提货 / 拖车 / 调拨拆成明细段（有任一字段就算一段） */
+    function vehicleLegs(d){
+      const defs=[
+        {leg:'提货',provider:d.pickupProvider,plate:d.pickupPlate,from:d.pickupFrom,to:d.pickupTo},
+        {leg:'拖车',provider:d.trailerProvider,plate:d.trailerPlate,from:d.trailerFrom,to:d.trailerTo},
+        {leg:'调拨',provider:d.transferProvider,plate:d.transferPlate,from:d.transferFrom,to:d.transferTo}
+      ];
+      return defs.filter(x=>cellOrEmpty(x.provider)||cellOrEmpty(x.plate)||cellOrEmpty(x.from)||cellOrEmpty(x.to))
+        .map(x=>({...x,goods:d.goods||'',tax:d.tax||'9%',tool:'公路运输'}));
+    }
+    function legsTableHtml(d,opts){
+      const legs=vehicleLegs(d);
+      const showAmt=opts&&opts.showAmount;
+      if(!legs.length)return `<div class="notice warn">本票无提货/拖车/调拨明细段</div>`;
+      const rows=legs.map((L,i)=>`<tr>
+        <td>${i+1}</td><td><b>${L.leg}</b></td><td>${emptyOr(L.provider)}</td><td>${emptyOr(L.plate)}</td>
+        <td>${emptyOr(L.from)}</td><td>${emptyOr(L.to)}</td><td>${emptyOr(L.goods)}</td><td>${L.tool}</td>
+        ${showAmt?`<td class="muted">合票分摊示意</td>`:''}
+      </tr>`).join('');
+      return `<div class="notice info"><b>明细分段：</b>提货 / 拖车 / 调拨各一行；税务仍合开 <b>1 张</b> 货物运输票。金额合计 <b>${d.amount||'—'}</b>，税率 ${d.tax||'9%'}。</div>
+        <table class="mini-table"><thead><tr>
+          <th>#</th><th>段</th><th>服务商</th><th>车牌</th><th>起运地</th><th>目的地</th><th>品名</th><th>运输工具</th>
+          ${showAmt?'<th>备注</th>':''}
+        </tr></thead><tbody>${rows}</tbody></table>`;
+    }
+    function legsEncode(d){
+      return vehicleLegs(d).map(L=>[L.leg,L.plate||'',L.from||'',L.to||'',L.goods||''].join('|')).join(';');
+    }
+    function transportFields(d){
+      return [
+        d.pickupProvider,d.pickupPlate,d.pickupFrom,d.pickupTo,
+        d.trailerProvider,d.trailerPlate,d.trailerFrom,d.trailerTo,
+        d.transferProvider,d.transferPlate,d.transferFrom,d.transferTo,
+        d.goods,d.customsBroker,d.customsNo
+      ];
+    }
+    function transportTableRow(d){
+      return `<tr><td>${d.type}</td>${transportFields(d).map(emptyOr).map(v=>`<td>${v}</td>`).join('')}<td>${d.tax}</td><td>${d.amount}</td></tr>`;
+    }
+    function transportHeaders(){
+      return '<th>费用类型</th><th>提货服务商</th><th>提货车牌</th><th>提货起运地</th><th>提货目的地</th><th>拖车服务商</th><th>拖车车牌</th><th>拖车起运地</th><th>拖车目的地</th><th>调拨服务商</th><th>调拨车牌</th><th>调拨起运地</th><th>调拨目的地</th><th>品名</th><th>报关行</th><th>报关单号</th><th>税率</th><th>金额</th>';
+    }
+    function taxExportMapTable(isCargo){
+      if(isCargo){
+        return `<table class="mini-table"><thead><tr><th>Sheet</th><th>模板字段</th><th>本系统取值</th></tr></thead><tbody>
+          <tr><td rowspan="6">1-发票基本信息</td><td>发票流水号</td><td>开票申请单号去横线（如 INVREQ20260901801）</td></tr>
+          <tr><td>发票类型</td><td>固定「普通发票」</td></tr>
+          <tr><td>特定业务类型</td><td>固定「货物运输」</td></tr>
+          <tr><td>是否含税</td><td>固定「是」</td></tr>
+          <tr><td>购买方名称 / 税号</td><td>发票抬头 · 纳税人识别号</td></tr>
+          <tr><td>备注</td><td>发票备注（对外）</td></tr>
+          <tr><td rowspan="5">2-发票明细信息</td><td>发票流水号</td><td>同 Sheet1（一张票一行明细）</td></tr>
+          <tr><td>项目名称</td><td>固定「*交通运输服务*运输费」</td></tr>
+          <tr><td>单位 / 数量</td><td>次 / 1</td></tr>
+          <tr><td>金额</td><td>合票金额（提货+拖车+调拨合计，含税）</td></tr>
+          <tr><td>税率</td><td>0.09（货拉拉按审定 0.06 或 0.09）</td></tr>
+          <tr><td rowspan="6">3-特定业务信息</td><td>发票流水号</td><td>同 Sheet1（<b>每段一行</b>）</td></tr>
+          <tr><td>起运地</td><td>该段起运地（工厂/仓·城市）</td></tr>
+          <tr><td>到达地</td><td>该段目的地（始发港·城市）</td></tr>
+          <tr><td>运输工具种类</td><td>固定「公路运输」</td></tr>
+          <tr><td>运输工具牌号</td><td>该段车牌</td></tr>
+          <tr><td>货物名称</td><td>该段品名</td></tr>
+        </tbody></table>`;
+      }
+      return `<table class="mini-table"><thead><tr><th>Sheet</th><th>模板字段</th><th>本系统取值</th></tr></thead><tbody>
+        <tr><td>1-发票基本信息</td><td>发票类型 / 是否含税 / 购买方 / 备注</td><td>普通发票 · 是 · 抬头 · 报关单号「、」拼进备注</td></tr>
+        <tr><td>2-发票明细信息</td><td>项目名称 / 金额 / 税率</td><td>*生产生活服务*代理报关费 · 开票金额 · 0.06</td></tr>
+        <tr><td>3-特定业务信息</td><td>—</td><td>普通开票不填</td></tr>
+      </tbody></table>`;
+    }
+    function notify(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove('show'),2800)}
+    function selectedRows(){return [...document.querySelectorAll('.rowcheck:checked')].map(x=>x.closest('tr'))}
+    function selectedAmount(){return selectedRows().reduce((sum,row)=>sum+Number(row.dataset.amount),0)}
+    function customsRuleErrors(rows){
+      return rows.reduce((errors,row)=>{
+        const d=rowInfo[row.dataset.id];
+        if(d.fee!=='customs')return errors;
+        const fee=Number(row.dataset.amount);
+        const unit=Number(d.unit||fee);
+        if(unit<200||unit>600)errors.push(`${d.order}：报关单价 CNY ${unit.toFixed(2)} 不在 200–600 区间`);
+        return errors;
+      },[]);
+    }
+    function updateSelected(){
+      state.selected=new Set(selectedRows().map(x=>x.dataset.id));
+      const n=document.querySelectorAll('.rowcheck').length;
+      const st=document.getElementById('selectedText');
+      if(st) st.textContent=`已选 ${state.selected.size} 笔费用 · CNY ${selectedAmount().toLocaleString('en-US',{minimumFractionDigits:2})}`;
+      const ca=document.getElementById('checkAll');
+      if(ca) ca.checked=state.selected.size===n&&n>0;
+    }
+    document.querySelectorAll('.rowcheck').forEach(x=>x.addEventListener('change',updateSelected));
+    document.getElementById('checkAll').addEventListener('change',e=>{document.querySelectorAll('.rowcheck').forEach(x=>x.checked=e.target.checked);updateSelected()});
+    function switchInvView(view){
+      const pane=document.getElementById(view);
+      if(!pane) return;
+      document.querySelectorAll('#invViewTabs .tabv').forEach(x=>{
+        x.classList.toggle('active', x.getAttribute('data-view')===view);
+      });
+      document.querySelectorAll('.views').forEach(x=>x.classList.toggle('active', x.id===view));
+    }
+    window.switchInvView=switchInvView;
+    function openDrawer(title,body,footer){
+      document.getElementById('drawerTitle').textContent=title;
+      document.getElementById('drawerBody').innerHTML=body;
+      document.getElementById('drawerFoot').innerHTML=footer;
+      document.getElementById('drawerMask').classList.add('show');
+      document.getElementById('drawerMask').setAttribute('aria-hidden','false');
+    }
+    function closeDrawer(){document.getElementById('drawerMask').classList.remove('show');document.getElementById('drawerMask').setAttribute('aria-hidden','true')}
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
+    document.getElementById('drawerMask').addEventListener('click',e=>{if(e.target.id==='drawerMask')closeDrawer()});
+
+    function infoBlock(d){
+      return `<div class="info">
+        <div><label>费用类型</label><span>${d.type}</span></div>
+        <div><label>品名</label><span>${emptyOr(d.goods)}</span></div>
+        <div><label>报关行</label><span>${emptyOr(d.customsBroker)}</span></div>
+        <div><label>报关单号</label><span>${emptyOr(d.customsNo)}</span></div>
+        <div><label>客户</label><span>${d.customer}</span></div>
+        <div><label>客户单号</label><span>${d.order}</span></div>
+        <div><label>柜号</label><span>${d.container}</span></div>
+        <div><label>税率</label><span>${d.tax}</span></div>
+        <div><label>提货服务商</label><span>${emptyOr(d.pickupProvider)}</span></div>
+        <div><label>提货车牌</label><span>${emptyOr(d.pickupPlate)}</span></div>
+        <div><label>提货起运地 <span class="muted">工厂/仓·城市</span></label><span>${emptyOr(d.pickupFrom)}</span></div>
+        <div><label>提货目的地 <span class="muted">始发港·城市</span></label><span>${emptyOr(d.pickupTo)}</span></div>
+        <div><label>拖车服务商</label><span>${emptyOr(d.trailerProvider)}</span></div>
+        <div><label>拖车车牌</label><span>${emptyOr(d.trailerPlate)}</span></div>
+        <div><label>拖车起运地 <span class="muted">工厂/仓·城市</span></label><span>${emptyOr(d.trailerFrom)}</span></div>
+        <div><label>拖车目的地 <span class="muted">始发港·城市</span></label><span>${emptyOr(d.trailerTo)}</span></div>
+        <div><label>调拨服务商</label><span>${emptyOr(d.transferProvider)}</span></div>
+        <div><label>调拨车牌</label><span>${emptyOr(d.transferPlate)}</span></div>
+        <div><label>调拨起运地 <span class="muted">工厂/仓·城市</span></label><span>${emptyOr(d.transferFrom)}</span></div>
+        <div><label>调拨目的地 <span class="muted">始发港·城市</span></label><span>${emptyOr(d.transferTo)}</span></div>
+        <div><label>金额公式</label><span>${d.formula||'—'}</span></div>
+        <div><label>申请金额</label><span><b>${d.amount}</b></span></div>
+      </div>`;
+    }
+    function openDetail(id){
+      const d=rowInfo[id];
+      if(!d)return notify('未找到费用明细');
+      const riskTip=(id==='F003'||id==='F004')
+        ?'<li><span class="dot warn"></span><span><b>抬头风险：</b>提示（直客间同一抬头/关联）——仅事后核查，不阻断开票</span></li>'
+        :'<li><span class="dot ok"></span><span><b>抬头风险：</b>无</span></li>';
+      const plate=d.trailerPlate||'';
+      const coCheck=d.fee==='trailer'&&plate;
+      const isVeh=d.fee==='trailer'||d.fee==='trailer-hl';
+      openDrawer(`${d.type} · 明细`,
+        `<div class="notice info">提货 / 拖车 / 调拨在明细里<b>分段各一行</b>；税务仍合开 <b>1 张</b> 货物运输票。缺项留空。</div>
+         <div class="section-title">业务与费用信息</div>${infoBlock(d)}
+         <div class="section-title">${isVeh?'运输明细（分段）':'费用信息'}</div>
+         ${isVeh?legsTableHtml(d,{showAmount:true}):`<table class="mini-table"><thead><tr>${transportHeaders()}</tr></thead><tbody>${transportTableRow(d)}</tbody></table>`}
+         <div class="section-title">校验与提示</div>
+         <ul class="check-list">
+           ${riskTip}
+           ${isVeh?`<li><span class="dot ok"></span><span><b>分段：</b>共 ${vehicleLegs(d).length} 段；财务审核须逐段核车牌 / 起运地 / 目的地 / 品名</span></li>`:''}
+           ${coCheck?`<li><span class="dot ${COMPANY_PLATES.includes(plate)?'ok':'err'}"></span><span><b>公司车牌清单（拖车段）：</b>${COMPANY_PLATES.includes(plate)?'已命中':'未命中'}（税率 9%）</span></li>`:''}
+           ${d.fee==='customs'?`<li><span class="dot ok"></span><span><b>报关单价：</b>CNY ${d.unit}（须 200–600）；报关单号提交时必填</span></li>`:''}
+         </ul>`,
+        `<button class="btn" onclick="closeDrawer()">关闭</button><button class="btn primary" onclick="openInvoiceV2()">发起开票申请</button>`);
+    }
+
+    
+    function toggleAuditAll(el){
+      document.querySelectorAll('.auditcheck').forEach(c=>{c.checked=el.checked});
+      syncAuditSelected();
+    }
+    function syncAuditSelected(){
+      const n=document.querySelectorAll('.auditcheck:checked').length;
+      const el=document.getElementById('auditSelectedText');
+      if(el) el.textContent='已选 '+n+' 笔';
+    }
+    function selectedAuditRows(){
+      return [...document.querySelectorAll('#auditRows tr')].filter(r=>r.querySelector('.auditcheck')?.checked);
+    }
+    function auditUrge(){
+      if(!selectedAuditRows().length) return notify('请先勾选申请');
+      notify('已催办加急');
+    }
+    function auditSelected(){
+      const rows=selectedAuditRows();
+      if(!rows.length) return notify('请先勾选申请');
+      openAudit(rows[0].dataset.app);
+    }
+    function toggleIssuedAll(el){
+      document.querySelectorAll('.issuedcheck').forEach(c=>{c.checked=el.checked});
+      syncIssuedSelected();
+    }
+    function syncIssuedSelected(){
+      const n=document.querySelectorAll('.issuedcheck:checked').length;
+      const el=document.getElementById('issuedSelectedText');
+      if(el) el.textContent='已选 '+n+' 笔';
+    }
+    function selectedIssuedRows(){
+      return [...document.querySelectorAll('#issuedRows tr')].filter(r=>r.querySelector('.issuedcheck')?.checked);
+    }
+    function issuedTaxPreview(){
+      const rows=selectedIssuedRows();
+      if(!rows.length) return notify('请先勾选申请');
+      const r=rows[0];
+      openTaxPreview(r.dataset.app, r.dataset.title, r.dataset.amount, r.dataset.fee);
+    }
+    function issuedTaxExport(){
+      const rows=selectedIssuedRows();
+      if(!rows.length) return notify('请先勾选申请');
+      const r=rows[0];
+      openTaxExport(r.dataset.app, r.dataset.title, r.dataset.amount, r.dataset.fee);
+    }
+    function issuedPublish(){
+      const rows=selectedIssuedRows();
+      if(!rows.length) return notify('请先勾选申请');
+      rows.forEach(r=>{
+        const st=r.querySelector('.export-st');
+        if(st){ st.className='tag t-green export-st'; st.textContent='已发布'; }
+      });
+      notify('开票结果已同步发布到业务端和客户端');
+    }
+
+    function publishExisting(btn){
+      const row=btn.closest('tr');
+      btn.outerHTML='<span class="muted">已发布</span>';
+      notify('开票结果已同步发布到业务端和客户端');
+    }
+    function findAuditDemo(appNo){
+      const map={
+        'INV-REQ-202609-018':rowInfo.F001,
+        'INV-REQ-202609-020':rowInfo.F003,
+        'INV-REQ-202609-017':rowInfo.F007,
+        'INV-REQ-202609-021':rowInfo.F004,
+        'INV-REQ-202609-008':rowInfo.F001,
+        'INV-REQ-202609-009':rowInfo.F004
+      };
+      return map[appNo]||rowInfo.F001;
+    }
+    function buildTaxPreviewUrl(applicationNo, title, amount, feeHint, d){
+      const isCustoms=/报关/.test(feeHint||"");
+      const isCargo=!isCustoms&&/提货|调拨|拖车|运输|货拉拉|合开/.test(feeHint||title||"");
+      const mode=isCustoms?"normal":(isCargo?"cargo":"normal");
+      const amtNum=String(amount||"").replace(/[^\d.]/g,"")||"0";
+      let url=`财务开票-数电普票模版预览-MVP.html?mode=${mode}&amount=${encodeURIComponent(amtNum)}&title=${encodeURIComponent(title||"")}&order=${encodeURIComponent(applicationNo||"")}`;
+      if(mode==="cargo"&&d){
+        const legs=legsEncode(d);
+        if(legs)url+=`&legs=${encodeURIComponent(legs)}`;
+      }
+      return {url,mode,isCargo:mode==="cargo"};
+    }
+    function openTaxPreview(applicationNo, title, amount, feeHint){
+      const d=findAuditDemo(applicationNo);
+      const {url}=buildTaxPreviewUrl(applicationNo,title,amount,feeHint,d);
+      window.open(url,"_blank");
+    }
+    function openTaxExport(applicationNo, title, amount, feeHint) {
+      const d=findAuditDemo(applicationNo);
+      const {url:previewUrl,mode,isCargo}=buildTaxPreviewUrl(applicationNo,title,amount,feeHint,d);
+      const legsHtml=isCargo?legsTableHtml(d,{showAmount:false}):"";
+      openDrawer("税务导出 · 取值字段",
+        `<div class="notice info"><b>预览：</b>用数电普票（电子）${isCargo?"· 货物运输 9% · 明细分段进特定信息":"· 普通开票 6%"}。导出文件为 <b>(V260401版)批量开票-导入开票模板</b>。</div>
+         <div class="section-title">本次申请</div>
+         <div class="form-row">
+           <div class="form-item"><label>特定业务</label><input value="${isCargo?"货物运输":"普通开票"}" readonly /></div>
+           <div class="form-item"><label>购买方</label><input value="${title}" readonly /></div>
+           <div class="form-item"><label>合票金额</label><input value="${amount}" readonly /></div>
+           <div class="form-item"><label>开票申请单号</label><input value="${applicationNo}" readonly /></div>
+         </div>
+         ${isCargo?`<div class="section-title">运输明细段（写入 Sheet3，每段一行）</div>${legsHtml}`:""}
+         <div class="section-title">导出模版取值字段</div>
+         ${taxExportMapTable(isCargo)}`,
+        `<button class="btn" onclick="closeDrawer()">取消</button>
+         <button class="btn" onclick="downloadTaxExportSample('${applicationNo}')">导出导入模板 xlsx</button>
+         <button class="btn primary" onclick="window.open('${previewUrl}','_blank')">税务发票预览</button>`);
+    }
+    function downloadTaxExportSample(applicationNo){
+      const link=document.createElement('a');
+      link.href='批量开票-导入开票-导出示例.xlsx';
+      link.download=`(V260401版)批量开票-导入开票模板-${applicationNo}.xlsx`;
+      document.body.appendChild(link);link.click();link.remove();
+      const row=document.querySelector(`#issuedRows tr[data-app="${applicationNo}"]`);
+      if(row){const st=row.querySelector('.export-st'); if(st){st.className='tag t-blue export-st'; st.textContent='已导出模板';}}
+      closeDrawer();notify('已导出《(V260401版)批量开票-导入开票模板》示例（含演示数据），导入税务前请按实填核对');
+    }
+    function openAudit(appNo){
+      const meta={
+        'INV-REQ-202609-018':{title:'深圳市某某贸易有限公司',risk:false,src:'F001'},
+        'INV-REQ-202609-020':{title:'深圳市某某贸易有限公司',risk:true,src:'F003'},
+        'INV-REQ-202609-017':{title:'深圳市某某贸易有限公司',risk:false,src:'F007'},
+        'INV-REQ-202609-021':{title:'深圳市某某贸易有限公司',risk:true,src:'F004'}
+      };
+      const m=meta[appNo]||meta['INV-REQ-202609-018'];
+      const d={...rowInfo[m.src],title:m.title};
+      const {url}=buildTaxPreviewUrl(appNo,d.title,d.amount,d.type,d);
+      const auditUrl=`${url}&audit=1${m.risk?'&risk=1':''}&customer=${encodeURIComponent(d.customer||'')}`;
+      window.open(auditUrl,'_blank');
+    }
+    window.addEventListener('message',function(ev){
+      const data=ev&&ev.data;
+      if(!data||data.type!=='invoice-audit')return;
+      if(data.action==='pass'){
+        passAudit(data.appNo,data.title,data.amount,data.feeType||'');
+      }else if(data.action==='reject'){
+        notify(`已打回 ${data.appNo||''}：业务员补充资料`);
+      }else if(data.action==='urge'){
+        notify(`已催办加急 ${data.appNo||''}`);
+      }
+    });
+
+    function passAudit(appNo,title,amount,feeType){
+      closeDrawer();
+      const row=document.querySelector(`#auditRows tr[data-app="${appNo}"]`);
+      if(row)row.remove();
+      const left=document.querySelectorAll('#auditRows tr').length;
+      document.getElementById('nAudit').textContent=`${left} 笔`;
+      const auditTab=document.querySelector('[data-view="audit"] .tag');
+      if(auditTab)auditTab.textContent=String(left);
+      switchInvView('issued');
+      document.getElementById('issuedRows').insertAdjacentHTML('afterbegin',
+        `<tr data-app="${appNo}" data-title="${title.replace(/"/g,'')}" data-amount="${amount}" data-fee="${feeType}"><td><input class="issuedcheck" type="checkbox" onchange="syncIssuedSelected()" /></td><td>${appNo}</td><td>${title}</td><td>—</td><td>${feeType}</td><td>1</td><td><b>${amount}</b></td><td><span class="tag t-green">财务审核通过</span></td><td><span class="tag t-yellow export-st">待导出</span></td><td>2026-09-23 16:40</td><td class="col-ops"><button class="link" onclick="openTaxPreview('${appNo}','${title.replace(/'/g,'')}','${amount}','${feeType}')">预览</button> <button class="link" onclick="openTaxExport('${appNo}','${title.replace(/'/g,'')}','${amount}','${feeType}')">导出</button></td></tr>`);
+      const pub=document.getElementById('nPublish');
+      if(pub){const n=parseInt(pub.textContent,10)||2;pub.textContent=`${n+1} 张`;}
+      notify(`审核通过 ${appNo}，可导出税务模板`);
+    }
+
+    function openOffline(id='F003'){
+      const d=rowInfo[id]||rowInfo.F003;
+      openDrawer('问题沟通 · 催办加急',
+        `<div class="notice warn">风控与抬头风险采用提示 + 事后核查，<b>不阻断开票</b>。本页用于沟通留痕与催办加急。</div>
+         <div class="section-title">关联费用</div>${infoBlock(d)}
+         <div class="section-title">沟通 / 催办</div>
+         <div class="form-row">
+           <div class="form-item"><label>问题类型</label><select><option>抬头关联风险</option><option>税率依据待核</option><option>报关单号缺失</option><option>金额不一致</option></select></div>
+           <div class="form-item"><label>需协助岗位</label><select><option>财务</option><option>业务/客服</option></select></div>
+           <div class="form-item full"><label>内部备注（仅财务）</label><textarea placeholder="沟通结论、催办对象与时限"></textarea></div>
+         </div>`,
+        `<button class="btn" onclick="closeDrawer()">取消</button><button class="btn" onclick="notify('已催办加急')">催办加急</button><button class="btn primary" onclick="saveOffline()">保存沟通记录</button>`);
+    }
+    function saveOffline(){closeDrawer();notify('沟通记录已保存；开票流程仍可继续（不阻断）')}
+
+    function syncCustomsInvoiceRemark(){
+      const nums=document.getElementById('customsNos');
+      const remark=document.getElementById('invoiceRemark');
+      if(!nums||!remark)return;
+      const raw=nums.value.trim().replace(/[,，;；\s]+/g,'、').replace(/^、|、$/g,'');
+      nums.value=raw;
+      const base=(remark.dataset.base||'').trim();
+      remark.value=raw?(base?`${base}；报关单号：${raw}`:`报关单号：${raw}`):base;
+    }
+    function syncCustomsAmount(){
+      const tickets=Number(document.getElementById('customsTickets')?.value||0);
+      const unit=Number(document.getElementById('customsUnit')?.value||0);
+      const el=document.getElementById('customsSum');
+      if(!el)return;
+      if(!tickets||!unit){el.textContent='—';return}
+      const sum=tickets*unit;
+      const ok=unit>=200&&unit<=600;
+      el.innerHTML=`<b>CNY ${sum.toLocaleString('en-US',{minimumFractionDigits:2})}</b> <span class="muted">（${tickets} 票 × ${unit}）</span> `+
+        (ok?'<span class="tag t-green">单价合规</span>':'<span class="tag t-red">单价须 200–600</span>');
+    }
+    function openAddTitle(){
+      openDrawer('新增发票抬头 · 沉淀至客户资料',
+        `<div class="notice info">保存后写入客户主数据，业务员下次可直接选用。</div>
+         <div class="form-row">
+           <div class="form-item"><label>所属客户</label><input value="示例直客 A" readonly /></div>
+           <div class="form-item"><label>发票抬头名称 *</label><input id="newTitleName" placeholder="企业全称" /></div>
+           <div class="form-item"><label>纳税人识别号</label><input placeholder="税号" /></div>
+           <div class="form-item"><label>客户类型</label><select><option>直客</option><option>同行</option></select></div>
+           <div class="form-item full"><label>地址 / 电话 / 开户行账号</label><textarea placeholder="选填，供税务模板使用"></textarea></div>
+         </div>
+         <div class="notice warn">若该抬头已被其他直客使用或存在维护关联，提交后进入「抬头风险清单」（仅提示，不阻断）。同行关联不纳入。</div>`,
+        `<button class="btn" onclick="openInvoiceV2()">返回申请</button><button class="btn primary" onclick="saveNewTitle()">保存到客户资料</button>`);
+    }
+    function saveNewTitle(){
+      const name=document.getElementById('newTitleName')?.value?.trim();
+      if(!name)return notify('请填写发票抬头名称');
+      notify(`抬头「${name}」已沉淀至客户资料`);
+      openInvoiceV2();
+    }
+
+    function openInvoiceV2(){
+      if(!state.selected.size)return notify('请至少选择一笔费用');
+      const rows=selectedRows();
+      // 风控不阻断：仅收集提示
+      const riskRows=rows.filter(row=>{
+        const t=row.querySelector('.status-risk')?.textContent||'';
+        return t==='提示'||t==='需沟通';
+      });
+      const customsErrors=customsRuleErrors(rows);
+      if(customsErrors.length)return notify(customsErrors[0]);
+
+      const orders=[...new Set(rows.map(r=>rowInfo[r.dataset.id].order))];
+      const customers=[...new Set(rows.map(r=>rowInfo[r.dataset.id].customer))];
+      const hasCustoms=rows.some(r=>rowInfo[r.dataset.id].fee==='customs');
+      const customsAmt=rows.filter(r=>rowInfo[r.dataset.id].fee==='customs')
+        .reduce((s,r)=>s+Number(r.dataset.amount),0);
+      const isVehicleFee=f=>f==='trailer'||f==='trailer-hl';
+      const vehicleRows=rows.filter(r=>isVehicleFee(rowInfo[r.dataset.id].fee));
+      const vehicleAmt=vehicleRows.reduce((s,r)=>s+Number(r.dataset.amount),0);
+      const hasVehicle=vehicleRows.length>0;
+      const hasHl=vehicleRows.some(r=>rowInfo[r.dataset.id].fee==='trailer-hl');
+      const hasCompany=vehicleRows.some(r=>{
+        const d=rowInfo[r.dataset.id];
+        return d.fee==='trailer'&&/公司车/.test(d.type);
+      });
+      const feeSummary=[...rows.reduce((m,r)=>{
+        const d=rowInfo[r.dataset.id];
+        const k=isVehicleFee(d.fee)?'国内拖车（提货/拖车/调拨·合开一张）':d.type.split(' · ')[0];
+        m.set(k,(m.get(k)||0)+Number(r.dataset.amount));
+        return m;
+      },new Map())].map(([k,v])=>`${k} CNY ${v.toLocaleString('en-US',{minimumFractionDigits:2})}`).join('；');
+
+      const selectedLegsHtml=vehicleRows.map(r=>{
+        const d=rowInfo[r.dataset.id];
+        return `<div style="margin-bottom:10px"><div class="muted" style="margin-bottom:4px">${d.order} · ${d.customer} · 合票 <b>CNY ${Number(r.dataset.amount).toLocaleString('en-US',{minimumFractionDigits:2})}</b></div>${legsTableHtml(d,{showAmount:true})}</div>`;
+      }).join('');
+      const otherLines=rows.filter(r=>!isVehicleFee(rowInfo[r.dataset.id].fee)).map(r=>{
+        const d=rowInfo[r.dataset.id];
+        return `<tr><td>${d.order}</td><td>${d.type}</td><td>${emptyOr(d.goods)}</td><td>${d.tax}</td><td>CNY ${Number(r.dataset.amount).toLocaleString('en-US',{minimumFractionDigits:2})}</td></tr>`;
+      }).join('');
+
+      const riskBanner=riskRows.length
+        ?`<div class="notice warn"><b>抬头风险提示（不阻断）：</b>本次含 ${riskRows.length} 笔直客抬头风险，将进入财务风险清单做事后核查。同行关联不纳入。<button class="btn" type="button" style="margin-left:8px" onclick="notify('已催办加急')">催办加急</button></div>`
+        :`<div class="notice info">未命中直客抬头关联风险。</div>`;
+
+      const mergeNotice=hasVehicle
+        ?`<div class="notice warn"><b>合票 + 分段：</b>提货 / 拖车 / 调拨在明细里各占一行；税务只开 <b>1 张</b> 货物运输票，金额合计 <b>CNY ${vehicleAmt.toLocaleString('en-US',{minimumFractionDigits:2})}</b>。财务须按段审核。</div>`
+        :'';
+
+      const vehicleRuleRow=hasVehicle
+        ?`<tr><td>国内拖车<br><span class="muted">提货+拖车+调拨</span></td><td>明细分段；合开 <b>一张</b>；金额=总运费×10%；每段填服务商/车牌/起运地/目的地/品名${hasCompany?'；公司车车牌须命中白名单':''}${hasHl?'；含货拉拉时注明税率依据':''}</td><td>${hasHl?'<select style="width:72px"><option>9%</option><option>6%</option></select> <span class="tag t-yellow">货拉拉条件待确认</span>':'<span class="tag t-blue">9%</span>'}</td><td>合票金额 = <input value="CNY ${vehicleAmt.toLocaleString('en-US',{minimumFractionDigits:2})}" style="width:120px" /> <span class="muted">1 张票</span></td><td>逐段审车牌/起讫/品名 + 合计金额</td></tr>`
+        :'';
+
+      openDrawer('开票申请 · 发起后进财务审核',`
+        <div class="notice info"><b>流程：</b>① 业务员维护客户、抬头、费用与分段明细 → ② 财务审明细 → ③ 数电普票预览 → ④ 导出导入模板。本次 <b>${orders.length}</b> 个运单 · 合计 <b>CNY ${selectedAmount().toLocaleString('en-US',{minimumFractionDigits:2})}</b>。</div>
+        ${riskBanner}
+        ${mergeNotice}
+
+        <div class="section-title">一、已选费用 · 运输明细分段</div>
+        ${hasVehicle?selectedLegsHtml:'<div class="muted">本次无国内拖车</div>'}
+        ${otherLines?`<table class="mini-table" style="margin-top:8px"><thead><tr><th>客户单号</th><th>费用类型</th><th>品名</th><th>税率</th><th>金额</th></tr></thead><tbody>${otherLines}</tbody></table>`:''}
+        <div class="notice info"><b>费用类型汇总（按开票张数）：</b>${feeSummary||'—'}${hasCustoms?`　｜　<b>报关费用汇总：</b>CNY ${customsAmt.toLocaleString('en-US',{minimumFractionDigits:2})}`:''}${hasVehicle?`　｜　<b>国内拖车合票：</b>1 张` :''}</div>
+
+        <div class="section-title">二、客户与发票抬头 <span class="tag t-purple">沉淀客户资料</span></div>
+        <div class="form-row">
+          <div class="form-item"><label>客户信息 *</label><input value="${customers.length===1?customers[0]:customers.join('、')}" readonly /></div>
+          <div class="form-item"><label>发票抬头 *</label>
+            <select id="invoiceTitle">
+              <option>深圳市某某贸易有限公司（直客 A 已维护）</option>
+              <option>深圳市某某贸易有限公司（与直客 B 共用 · 风险）</option>
+              <option>东莞某某供应链（备用抬头）</option>
+            </select>
+          </div>
+          <div class="form-item"><label>抬头维护</label><button class="btn" type="button" onclick="openAddTitle()">+ 新增开票抬头</button></div>
+          <div class="form-item"><label>申请币种</label><select><option>CNY</option><option>USD</option></select></div>
+        </div>
+
+        <div class="section-title">三、费用类型规则与业务员填写 <span class="tag t-blue">财务审核</span></div>
+        <table class="mini-table"><thead><tr><th>类型</th><th>业务员维护规则</th><th>税率</th><th>金额 / 计算</th><th>财务审核点</th></tr></thead><tbody>
+          ${vehicleRuleRow}
+          <tr><td>国内报关</td><td>票数 × 单价（200–600）；报关单号必填并「、」进发票备注</td><td><span class="tag t-blue">6%</span></td><td>
+            <span class="muted">票数</span> <input id="customsTickets" type="number" value="1" min="1" style="width:48px" oninput="syncCustomsAmount()" />
+            × <span class="muted">单价</span> <input id="customsUnit" type="number" value="500" min="200" max="600" style="width:72px" oninput="syncCustomsAmount()" />
+            <div id="customsSum" style="margin-top:4px"></div>
+          </td><td>单价区间、单号、汇总金额</td></tr>
+          <tr><td>国内港杂</td><td>总运费 × 2%</td><td><span class="tag t-blue">6%</span></td><td>总运费 CNY 15,000 × 2% = <b>CNY 300.00</b></td><td>总运费来源、比例</td></tr>
+          <tr><td>国际运输</td><td>免税兜底</td><td><span class="tag t-green">免税</span></td><td>总运费 − 应收 − 拖车 − 报关 − 港杂 = <input value="CNY 9,860.00" style="width:110px" /></td><td>兜底金额试算</td></tr>
+          <tr><td>其他</td><td><input placeholder="自定义类型名称，如仓储加收" value="仓储加收" style="width:140px" /></td><td><select style="width:72px"><option>6%</option><option>9%</option><option>免税</option></select></td><td><input value="CNY 200.00" style="width:110px" /></td><td><b>必须审核</b>类型/税率/依据</td></tr>
+        </tbody></table>
+
+        <div class="section-title">四、报关单号 → 发票备注</div>
+        <div class="form-row">
+          ${hasCustoms
+            ?`<div class="form-item full"><label>报关单号 * <span class="muted">多个用「、」拼接，自动写入发票备注；报关开票金额见上方汇总</span></label>
+                <textarea id="customsNos" oninput="syncCustomsInvoiceRemark()" placeholder="例如：CUSDEC-202609-001、CUSDEC-202609-002"></textarea></div>`
+            :`<div class="form-item full"><label>报关单号</label><input value="本次未含国内报关，可不填" readonly /></div>`}
+          <div class="form-item full"><label>发票备注 * <span class="muted">对外发票展示</span></label><textarea id="invoiceRemark" data-base="" placeholder="客户要求、运输说明；含报关时自动带入报关单号"></textarea></div>
+          <div class="form-item full"><label>内部备注 <span class="muted">仅财务审核 / 沟通 / 留痕，不对外</span></label><textarea id="internalRemark" placeholder="税率依据、风险结论、催办记录等"></textarea></div>
+        </div>
+
+        <div class="section-title">五、财务审核清单</div>
+        <ul class="check-list">
+          <li><span class="dot ok"></span><span><b>完整性：</b>客户、抬头、合票金额、税率、备注${hasCustoms?'、报关单号':''}</span></li>
+          <li><span class="dot ${hasVehicle?'ok':'warn'}"></span><span><b>明细分段：</b>提货 / 拖车 / 调拨各一行，财务须逐段审；税务仍合开 1 张货物运输票</span></li>
+          <li><span class="dot warn"></span><span><b>税率与公式：</b>拖车合票=总运费×10%（公司车 9% / 货拉拉 6%或9% 待确认）；报关/港杂 6%；国际免税兜底</span></li>
+          <li><span class="dot warn"></span><span><b>抬头风险：</b>仅提示，不阻断；可催办加急</span></li>
+          <li><span class="dot ok"></span><span><b>通过后：</b>税务发票预览（数电普票）→ 导出导入模板（按取值字段填 Sheet1/2/3）</span></li>
+        </ul>
+      `,
+        `<button class="btn" onclick="closeDrawer()">关闭</button>
+         <button class="btn primary" onclick="submitInvoiceApplication()">提交财务审核</button>`);
+      syncCustomsAmount();
+      const nosEl=document.getElementById('customsNos');
+      if(nosEl){
+        const joined=[...new Set(rows.map(r=>rowInfo[r.dataset.id].customsNo).filter(Boolean))].join('、');
+        if(joined){nosEl.value=joined;syncCustomsInvoiceRemark();}
+      }
+    }
+
+    function submitInvoiceApplication(){
+      const hasCustoms=selectedRows().some(r=>rowInfo[r.dataset.id].fee==='customs');
+      const nos=(document.getElementById('customsNos')?.value||'').trim();
+      if(hasCustoms&&!nos)return notify('含国内报关时，报关单号必填，并以「、」拼接写入发票备注');
+      const unit=Number(document.getElementById('customsUnit')?.value||0);
+      if(hasCustoms&&unit&&(unit<200||unit>600))return notify('报关单价须在 200–600');
+      const title=document.getElementById('invoiceTitle')?.value||'待补充开票抬头';
+      const remark=document.getElementById('invoiceRemark')?.value||'—';
+      const amount=`CNY ${selectedAmount().toLocaleString('en-US',{minimumFractionDigits:2})}`;
+      const types=[...new Set(selectedRows().map(r=>{
+        const d=rowInfo[r.dataset.id];
+        return (d.fee==='trailer'||d.fee==='trailer-hl')?'国内拖车（合开一张）':d.type.split(' · ')[0];
+      }))].join(' · ');
+      const vehicleCount=selectedRows().filter(r=>{
+        const f=rowInfo[r.dataset.id].fee;
+        return f==='trailer'||f==='trailer-hl';
+      }).length;
+      closeDrawer();
+      const appNo='INV-REQ-202609-0'+String(21+document.querySelectorAll('#auditRows tr').length).slice(-2);
+      switchInvView('audit');
+      const lineCnt=selectedRows().length;
+      document.getElementById('auditRows').insertAdjacentHTML('afterbegin',
+        `<tr data-app="${appNo}" data-title="${title.replace(/"/g,'')}" data-amount="${amount}" data-fee="${types}">
+          <td><input class="auditcheck" type="checkbox" onchange="syncAuditSelected()" /></td>
+          <td>${appNo}</td>
+          <td>${title}</td>
+          <td>—</td>
+          <td>${types}</td>
+          <td>${lineCnt}</td>
+          <td><b>${amount}</b></td>
+          <td>CNY</td>
+          <td><span class="tag t-gray">—</span></td>
+          <td>2026-09-23 16:20</td>
+          <td class="col-ops"><button class="link" onclick="openAudit('${appNo}')">税务发票审核</button></td>
+        </tr>`);
+      const left=document.querySelectorAll('#auditRows tr').length;
+      const nAudit=document.getElementById('nAudit');
+      if(nAudit) nAudit.textContent=String(left);
+      syncAuditSelected();
+      notify(vehicleCount
+        ?`已提交财务审核。提货/拖车/调拨 ${vehicleCount} 段合开 1 张票。`
+        :`已提交财务审核。发票备注（对外）：${remark.slice(0,40)}${remark.length>40?'…':''}`);
+    }
+
+    const INV_REMARK_MAX=200;
+    const INV_STORE='inv-bill-split-snapshot';
+    function readSplitSnapshot(){
+      try{return JSON.parse(sessionStorage.getItem(INV_STORE)||'null');}catch(e){return null;}
+    }
+    function money2(n){return Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+    function groupSum(g){return (g.lines||[]).reduce((n,line)=>n+Number(line.applyGross??line.gross??0),0);}
+    function groupFeeTypes(g){
+      const map={公司车:'国内拖车',拖车:'国内拖车',货拉拉:'国内拖车',报关:'国内报关',港杂:'国内港杂',国际运输:'国际运输',其他:'其他'};
+      const types=[...new Set((g.lines||[]).map(line=>{
+        const f=String(line.fee||'');
+        for(const k of Object.keys(map)){ if(f.includes(k)) return map[k]; }
+        return f||'其他';
+      }))];
+      return types.join(' · ')||'—';
+    }
+    function groupBillNos(g){
+      return [...new Set((g.lines||[]).map(line=>line.billNo).filter(Boolean))].join('、')||'—';
+    }
+    function fmtAmt(ccy,n){return `${ccy||'CNY'} ${money2(n)}`;}
+    function upsertAuditSummaryRow(g){
+      if(!g||!g.appNo)return;
+      const tbody=document.getElementById('auditRows');
+      if(!tbody)return;
+      const sum=groupSum(g);
+      const types=groupFeeTypes(g);
+      const bills=groupBillNos(g);
+      const amount=fmtAmt(g.ccy,sum);
+      const cust=`${g.customer||''} / ${g.title||''}`;
+      const risk=g.risk?'<span class="tag t-yellow">提示</span>':'<span class="tag t-gray">—</span>';
+      const html=`<tr data-app="${g.appNo}" data-title="${String(g.title||'').replace(/"/g,'')}" data-amount="${amount}" data-fee="${types.replace(/"/g,'')}">
+        <td><input class="auditcheck" type="checkbox" onchange="syncAuditSelected()" /></td>
+        <td>${g.appNo}</td>
+        <td>${cust}</td>
+        <td>${bills}</td>
+        <td>${types}</td>
+        <td>${(g.lines||[]).length}</td>
+        <td><b>${amount}</b></td>
+        <td>${g.ccy||'CNY'}</td>
+        <td>${risk}</td>
+        <td>${nowText()}</td>
+      </tr>`;
+      const old=tbody.querySelector(`tr[data-app="${g.appNo}"]`);
+      if(old) old.outerHTML=html; else tbody.insertAdjacentHTML('afterbegin',html);
+      const left=tbody.querySelectorAll('tr').length;
+      const nAudit=document.getElementById('nAudit');
+      if(nAudit) nAudit.textContent=String(left);
+      const est=document.getElementById('nEstimate');
+      if(est){
+        const total=[...tbody.querySelectorAll('tr')].reduce((s,tr)=>{
+          const m=String(tr.dataset.amount||'').replace(/[^\d.-]/g,'');
+          return s+(Number(m)||0);
+        },0);
+        est.textContent=`CNY ${money2(total)}`;
+      }
+      syncAuditSelected();
+    }
+    function syncAuditListFromSnapshot(){
+      const data=readSplitSnapshot();
+      if(!data||!data.groups)return;
+      data.groups.forEach(g=>{
+        if(g.status==='auditing'||g.status==='source-changed') upsertAuditSummaryRow(g);
+      });
+    }
+    function netOf(gross,tax){
+      const g=Number(gross)||0;
+      if(tax==='9%')return Math.round(g/1.09*100)/100;
+      if(tax==='6%')return Math.round(g/1.06*100)/100;
+      return Math.round(g*100)/100;
+    }
+    const SNAP_PLATES=['粤B·D12345','粤B·***98','粤B·***52','浙G·***16','粤A·***01'];
+    const FLOW_LABEL={draft:'草稿 · 待补资料',returned:'已打回 · 待补充', 'source-changed':'来源已变化 · 待财务决定',auditing:'待财务审核', 'import-ready':'审核通过 · 待导入', 'import-failed':'导入失败 · 待重导',invoiced:'已开票 · 待发布',published:'已开票 · 已发布',cancelled:'已取消 · 已释放'};
+    function writeSplit(data){sessionStorage.setItem(INV_STORE,JSON.stringify(data));}
+    function nowText(){const t=new Date();const p=n=>String(n).padStart(2,'0');return `${t.getFullYear()}-${p(t.getMonth()+1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`;}
+    function pushLog(g,text){g.logs=g.logs||[];g.logs.push({at:nowText(),text});}
+    function showSplitBanner(){
+      const data=readSplitSnapshot();
+      const box=document.getElementById('splitSourceBanner');
+      if(!box)return;
+      if(!data||!data.groups||!data.groups.length){box.style.display='none';renderFlowBoard();return;}
+      box.style.display='block';
+      box.innerHTML=`已带入 ${data.groups.length} 张草稿 <a class="btn gray" href="请款单管理-指定票件整合-MVP.html">返回账单拆分</a>`;
+      renderFlowBoard();
+      syncAuditListFromSnapshot();
+    }
+    function renderFlowBoard(){
+      const board=document.getElementById('flowBoard');
+      const data=readSplitSnapshot();
+      if(!board)return;
+      if(!data||!data.groups||!data.groups.length){board.style.display='none';return;}
+      board.style.display='block';
+      const rows=data.groups.map((g,i)=>{
+        if(!g.status)g.status='draft';
+        const sum=groupSum(g);
+        const types=groupFeeTypes(g);
+        const action=g.status==='cancelled'?'查看记录':(g.status==='invoiced'?'去发布':(g.status==='import-ready'||g.status==='import-failed'?'处理导入':(g.status==='published'?'查看日志':'继续')));
+        return `<tr><td>申请 ${i+1}${g.appNo?`<div class="muted">${g.appNo}</div>`:''}</td><td>${g.customer}<div class="muted">${g.title} · ${g.ccy} · ${g.entity}</div></td><td>${types}<div class="muted">${(g.lines||[]).length} 行 · 合计 ${g.ccy} ${money2(sum)}</div></td><td>${FLOW_LABEL[g.status]||g.status}</td><td><button class="btn" type="button" onclick="openSnapshotDrawer(${i})">${action}</button></td></tr>`;
+      }).join('');
+      board.innerHTML=`<b>本次开票申请</b><table class="mini-table" style="margin-top:6px"><thead><tr><th>申请</th><th>客户 / 抬头 / 币种 / 主体</th><th>费用汇总 / 合计</th><th>当前节点</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    }
+    function openBillSplitInvoice(){
+      switchInvView('audit');
+      const data=readSplitSnapshot();
+      if(!data||!data.groups||!data.groups.length){
+        notify('请先在账单拆分（请款单）勾选请款单，再点「发起开票申请」');
+        return;
+      }
+      openSnapshotDrawer(0);
+    }
+    function flowStepBar(status){
+      const steps=['草稿补资料','规则校验','提交并锁定','来源变化','财务审核','税务导入','发布'];
+      const at={draft:0,returned:0,'source-changed':3,auditing:4,'import-ready':5,'import-failed':5,invoiced:6,published:6,cancelled:0}[status]??0;
+      return `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px">${steps.map((name,i)=>`<span style="padding:2px 8px;border-radius:10px;font-size:12px;border:1px solid ${i===at?'#1677ff':'#d9d9d9'};background:${i<at?'#f6ffed':i===at?'#e6f4ff':'#fff'}">${i+1} ${name}</span>`).join('')}</div>`;
+    }
+    function lineRuleIssues(line,gross){
+      const fee=line.fee||'';
+      const tax=line.tax;
+      const out=[];
+      if(/公司车/.test(fee)){
+        if(tax!=='9%')out.push('公司车税率应为 9%');
+        if(!line.plate)out.push('公司车缺少车牌');
+        else if(!SNAP_PLATES.includes(line.plate))out.push(`车牌 ${line.plate} 未命中公司车白名单`);
+      }else if(/拖车/.test(fee)&&tax!=='9%')out.push('拖车税率应为 9%');
+      if(/货拉拉/.test(fee)&&!['6%','9%'].includes(tax))out.push('货拉拉税率须为 6% 或 9%');
+      if(/报关/.test(fee)){
+        if(tax!=='6%')out.push('报关税率应为 6%');
+        if(!line.customs)out.push('缺少报关单号');
+        const tickets=Number(line.tickets||1);
+        const unit=gross/tickets;
+        if(!(unit>=200&&unit<=600))out.push(`报关单价 ${unit.toFixed(2)} 不在 200–600（票数×单价）`);
+      }
+      if(/港杂/.test(fee)&&tax!=='6%')out.push('港杂税率应为 6%');
+      if(/国际运输/.test(fee)&&tax!=='免税')out.push('国际运输应为免税');
+      if(/其他/.test(fee)&&!(line.basis||'').trim())out.push('其他费用须填写金额依据，税率由财务审核确认');
+      return out;
+    }
+    function profileIssues(g){
+      const issues=[];
+      if(!g.title)issues.push('缺少发票抬头');
+      if(!document.getElementById('snapFrom')?.value.trim())issues.push('缺少起运地');
+      if(!document.getElementById('snapTo')?.value.trim())issues.push('缺少目的地');
+      if(!document.getElementById('snapGoods')?.value.trim())issues.push('缺少品名');
+      const remark=document.getElementById('snapRemark')?.value||'';
+      if(remark.length>INV_REMARK_MAX)issues.push(`发票备注 ${remark.length} 字，超过 ${INV_REMARK_MAX} 字。请拆单，不截断。`);
+      g.lines.forEach((line,i)=>{
+        const gross=Number(document.querySelector(`.snap-gross[data-i="${i}"]`)?.value);
+        const reason=(document.querySelector(`.snap-reason[data-i="${i}"]`)?.value||'').trim();
+        const plate=document.querySelector(`.snap-plate[data-i="${i}"]`)?.value.trim();
+        if(plate!==undefined)line.plate=plate;
+        if(!Number.isFinite(gross))issues.push(`${line.wb} 申请金额须为数字`);
+        else if(Math.abs(gross-Number(line.gross))>0.001&&!reason)issues.push(`${line.wb} 申请金额与来源不同，须填写原因。可低于也可高于来源金额。`);
+        lineRuleIssues(line,Number.isFinite(gross)?gross:Number(line.gross)).forEach(msg=>issues.push(`${line.wb} ${msg}`));
+      });
+      return issues;
+    }
+    function paintRules(index){
+      const box=document.getElementById('snapRuleBox');
+      const data=readSplitSnapshot();
+      if(!box||!data)return;
+      const issues=profileIssues(data.groups[index]);
+      box.className=issues.length?'notice warn':'notice info';
+      box.innerHTML=issues.length?`<b>规则或必填未通过，停留草稿，不锁定来源行。</b><br>${issues.join('<br>')}`:'<b>规则及必填已通过。</b> 可以提交财务审核并锁定来源费用行。公司车 9% 且车牌在白名单；货拉拉 6% 或 9%；报关为票数×单价且单价 200–600、税率 6%；港杂税率 6%；国际运输免税。';
+    }
+    function openSnapshotDrawer(index){
+      const data=readSplitSnapshot();
+      if(!data||!data.groups[index])return notify('没有这张开票申请');
+      const g=data.groups[index];
+      if(!g.status)g.status='draft';
+      if(g.status==='source-changed')return openSourceDecision(index);
+      if(g.status==='auditing')return openFlowAudit(index);
+      if(g.status==='import-ready'||g.status==='import-failed')return openImportTask(index);
+      if(g.status==='invoiced')return openPublish(index);
+      if(g.status==='published'||g.status==='cancelled')return openFlowLogs(index);
+      openDraftDrawer(index);
+    }
+    function openDraftDrawer(index){
+      const data=readSplitSnapshot();
+      const groups=data.groups;
+      const g=groups[index];
+      const tabs=groups.map((item,i)=>`<button class="btn ${i===index?'primary':''}" type="button" onclick="openSnapshotDrawer(${i})">申请 ${i+1} · ${item.ccy}</button>`).join(' ');
+      const customs=g.customs||[...new Set(g.lines.map(line=>line.customs).filter(Boolean))].join('、');
+      const remark=g.remark||(customs?`报关单号：${customs}`:'');
+      const locked=g.lines.some(line=>line.occupied);
+      const rows=g.lines.map((line,i)=>{
+        const apply=line.applyGross??line.gross;
+        return `<tr>
+          <td>${line.wb}<div class="muted">${line.billNo}</div>${line.sourceChanged?'<span class="tag t-orange">来源已变化</span>':''}</td>
+          <td>${line.fee}<div class="muted">${ruleHint(line)}</div></td>
+          <td>${g.ccy} ${money2(line.gross)}<div class="muted">未税 ${money2(line.net)}</div></td>
+          <td><input class="snap-gross" data-i="${i}" value="${apply}" style="width:88px" oninput="refreshSnapNet(${index},${i});paintRules(${index})"></td>
+          <td class="snap-net" data-i="${i}">${g.ccy} ${money2(netOf(apply,line.tax))}</td>
+          <td>${line.tax}</td>
+          <td>${/公司车/.test(line.fee)?`<input class="snap-plate" data-i="${i}" value="${line.plate||''}" style="width:108px" oninput="paintRules(${index})">`:`${line.vendor||'—'}<div class="muted">${line.plate||''}</div>`}</td>
+          <td><input class="snap-reason" data-i="${i}" value="${line.reason||''}" placeholder="金额变动时必填" oninput="paintRules(${index})"></td>
+        </tr>`;
+      }).join('');
+      openDrawer(`开票申请 ${index+1} · ${FLOW_LABEL[g.status]||'草稿'}`,`
+        ${flowStepBar(g.status)}
+        ${g.status==='returned'?'<div class="notice warn">财务已打回，请补充或修改后再提交。来源费用行仍然占用，取消申请才会释放。</div>':''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${tabs}</div>
+        <div class="section-title">来源费用快照</div>
+        <div class="info">
+          <div><label>客户</label><span>${g.customer} · ${g.custCode}</span></div>
+          <div><label>发票抬头</label><span>${g.title}</span></div>
+          <div><label>开票主体</label><span>${g.entity}</span></div>
+          <div><label>币种</label><span>${g.ccy}</span></div>
+        </div>
+        <div class="table-wrap" style="margin-top:8px"><table class="mini-table"><thead><tr><th>运单</th><th>费用项 / 规则</th><th>来源含税 / 未税</th><th>申请含税</th><th>申请未税</th><th>税率</th><th>服务商 / 车牌</th><th>调整原因</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="section-title">业务补充开票资料</div>
+        <div class="form-row">
+          <div class="form-item"><label>起运地</label><input id="snapFrom" value="${g.from??'东莞'}" oninput="paintRules(${index})"></div>
+          <div class="form-item"><label>中转地</label><input id="snapVia" value="${g.via??''}" placeholder="可空"></div>
+          <div class="form-item"><label>目的地</label><input id="snapTo" value="${g.to??'深圳'}" oninput="paintRules(${index})"></div>
+          <div class="form-item"><label>品名</label><input id="snapGoods" value="${g.goods??g.lines.find(line=>line.goods)?.goods??''}" oninput="paintRules(${index})"></div>
+          <div class="form-item full"><label>报关单号（去重后用「、」写入发票备注）</label><textarea id="snapCustoms" oninput="syncSnapRemark();paintRules(${index})">${customs}</textarea></div>
+          <div class="form-item full"><label>发票备注 · 对外 <span class="muted">演示上限 ${INV_REMARK_MAX} 字，超出停在草稿，不截断</span></label><textarea id="snapRemark">${remark}</textarea><div id="snapRemarkCount" class="muted"></div></div>
+          <div class="form-item full"><label>内部备注 · 不发布</label><textarea id="snapInner" placeholder="仅财务留痕">${g.inner||''}</textarea></div>
+        </div>
+        <div id="snapRuleBox" class="notice info"></div>
+        <div class="notice warn">抬头风险只提示、不拦截，审核时可以催办。<span class="tag t-yellow">待确认</span> 收款校验、锁账是否拦截，当前不拦截。</div>
+      `,`<button class="btn" type="button" onclick="closeDrawer()">关闭</button><button class="btn" type="button" onclick="cancelSnapshot(${index})">${locked?'取消申请并释放占用':'作废草稿'}</button><button class="btn" type="button" onclick="saveSnapshotDraft(${index})">保存草稿</button><button class="btn primary" type="button" onclick="submitSnapshot(${index})">校验并提交财务</button>`);
+      const remarkBox=document.getElementById('snapRemark');
+      if(remarkBox)remarkBox.addEventListener('input',function(){this.dataset.touched='1';paintRules(index);const count=document.getElementById('snapRemarkCount');const len=this.value.length;if(count)count.innerHTML=len>INV_REMARK_MAX?`<span class="tag t-red">${len} / ${INV_REMARK_MAX}，请拆单，不截断</span>`:`${len} / ${INV_REMARK_MAX}`;});
+      syncSnapRemark();
+      paintRules(index);
+    }
+    function ruleHint(line){
+      if(/公司车/.test(line.fee))return '9% · 车牌白名单';
+      if(/货拉拉/.test(line.fee))return '6% 或 9%';
+      if(/报关/.test(line.fee))return '票数×单价 200–600 · 6%';
+      if(/港杂/.test(line.fee))return '总运费×2% · 6%';
+      if(/国际运输/.test(line.fee))return '免税';
+      if(/其他/.test(line.fee))return '财务审核确认';
+      return '按费用类型带出';
+    }
+    function refreshSnapNet(groupIndex,lineIndex){
+      const data=readSplitSnapshot();
+      const line=data.groups[groupIndex].lines[lineIndex];
+      const input=document.querySelector(`.snap-gross[data-i="${lineIndex}"]`);
+      const cell=document.querySelector(`.snap-net[data-i="${lineIndex}"]`);
+      if(!input||!cell)return;
+      cell.textContent=`${data.groups[groupIndex].ccy} ${money2(netOf(input.value,line.tax))}`;
+    }
+    function syncSnapRemark(){
+      const nums=document.getElementById('snapCustoms');
+      const remark=document.getElementById('snapRemark');
+      const count=document.getElementById('snapRemarkCount');
+      if(!nums||!remark)return;
+      const raw=nums.value.trim().split(/[、,，;；\s]+/).filter(Boolean);
+      const joined=[...new Set(raw)].join('、');
+      if(nums.value.trim()&&nums.value.trim()!==joined)nums.value=joined;
+      if(!remark.dataset.touched)remark.value=joined?`报关单号：${joined}`:remark.value;
+      const len=remark.value.length;
+      if(count)count.innerHTML=len>INV_REMARK_MAX?`<span class="tag t-red">${len} / ${INV_REMARK_MAX}，请拆单，系统不截断</span>`:`${len} / ${INV_REMARK_MAX}`;
+    }
+    function collectSnap(index){
+      const data=readSplitSnapshot();
+      const g=data.groups[index];
+      g.lines.forEach((line,i)=>{
+        const gross=document.querySelector(`.snap-gross[data-i="${i}"]`);
+        const reason=document.querySelector(`.snap-reason[data-i="${i}"]`);
+        const plate=document.querySelector(`.snap-plate[data-i="${i}"]`);
+        if(gross)line.applyGross=Number(gross.value);
+        if(reason)line.reason=reason.value.trim();
+        if(plate)line.plate=plate.value.trim();
+      });
+      const read=id=>document.getElementById(id)?.value??'';
+      if(document.getElementById('snapFrom')){
+        g.from=read('snapFrom').trim();
+        g.via=read('snapVia').trim();
+        g.to=read('snapTo').trim();
+        g.goods=read('snapGoods').trim();
+        g.inner=read('snapInner').trim();
+        g.remark=read('snapRemark');
+        g.customs=read('snapCustoms').trim();
+      }
+      writeSplit(data);
+      return data;
+    }
+    function saveSnapshotDraft(index){
+      const data=collectSnap(index);
+      const g=data.groups[index];
+      if(g.status!=='returned')g.status='draft';
+      pushLog(g,'保存草稿，未锁定来源费用行');
+      writeSplit(data);
+      renderFlowBoard();
+      const issues=profileIssues(g);
+      notify(issues.length?'草稿已保存。规则未通过，申请仍停在草稿，来源行未锁定。':'草稿已保存。来源费用行未锁定。');
+    }
+    function submitSnapshot(index){
+      const data=collectSnap(index);
+      const g=data.groups[index];
+      const issues=profileIssues(g);
+      paintRules(index);
+      if(issues.length){
+        if(g.status!=='returned')g.status='draft';
+        writeSplit(data);
+        renderFlowBoard();
+        notify('规则或必填未通过，申请停留草稿，来源费用行未锁定。');
+        return;
+      }
+      g.lines.forEach(line=>{line.occupied=true;});
+      if(!g.appNo)g.appNo=`INV-REQ-20261201-0${index+1}`;
+      const changed=g.lines.some(line=>line.sourceChanged);
+      g.status=changed?'source-changed':'auditing';
+      pushLog(g,changed?'已提交并锁定来源行。来源金额已变化，待财务决定打回重发或继续审核。':'已提交并锁定来源行，进入财务审核。');
+      writeSplit(data);
+      renderFlowBoard();
+      switchInvView('audit');
+      upsertAuditSummaryRow(g);
+      notify(changed?'已锁定来源行。来源金额有变化，请财务决定打回重发或继续审核。':'已提交财务审核，列表金额为申请合计。');
+      openSnapshotDrawer(index);
+    }
+    function cancelSnapshot(index){
+      if(document.getElementById('snapFrom'))collectSnap(index);
+      const data=readSplitSnapshot();
+      const g=data.groups[index];
+      g.lines.forEach(line=>{line.occupied=false;});
+      g.status='cancelled';
+      pushLog(g,'取消申请，已释放来源费用行占用。快照不回写账单。');
+      writeSplit(data);
+      renderFlowBoard();
+      if(g.appNo){
+        const row=document.querySelector(`#auditRows tr[data-app="${g.appNo}"]`);
+        if(row) row.remove();
+        const left=document.querySelectorAll('#auditRows tr').length;
+        const nAudit=document.getElementById('nAudit');
+        if(nAudit) nAudit.textContent=String(left);
+        syncAuditSelected();
+      }
+      closeDrawer();
+      notify('申请已取消，来源费用行占用已释放。');
+    }
+    function openSourceDecision(index){
+      const g=readSplitSnapshot().groups[index];
+      openDrawer(`开票申请 ${index+1} · 来源已变化`,`${flowStepBar(g.status)}
+        <div class="notice warn"><b>账单来源金额已变化。</b> 这张申请仍是提交时的冻结快照，不会被账单重算改写。财务可以打回重发，也可以按这份快照继续审核。</div>
+        <ul class="check-list">${g.lines.filter(line=>line.sourceChanged).map(line=>`<li><span class="dot warn"></span><span>${line.wb} ${line.fee}：来源含税 ${g.ccy} ${money2(line.gross)}，申请含税 ${g.ccy} ${money2(line.applyGross??line.gross)}</span></li>`).join('')}</ul>`,
+        `<button class="btn" type="button" onclick="rejectForResend(${index})">打回重发并释放占用</button><button class="btn primary" type="button" onclick="continueAudit(${index})">按冻结快照继续审核</button>`);
+    }
+    function rejectForResend(index){
+      const data=readSplitSnapshot();
+      const g=data.groups[index];
+      g.lines.forEach(line=>{line.occupied=false;});
+      g.status='cancelled';
+      pushLog(g,'来源已变化，财务打回重发，已释放占用。');
+      writeSplit(data);
+      renderFlowBoard();
+      closeDrawer();
+      notify('已打回重发，来源费用行占用已释放。可按新账单重新发起。');
+    }
+    function continueAudit(index){
+      const data=readSplitSnapshot();
+      const g=data.groups[index];
+      g.status='auditing';
+      pushLog(g,'财务按冻结快照继续审核，不回写客户账单。');
+      writeSplit(data);
+      renderFlowBoard();
+      upsertAuditSummaryRow(g);
+      openFlowAudit(index);
+    }
+    function openFlowAudit(index){
+      const g=readSplitSnapshot().groups[index];
+      const sum=groupSum(g);
+      const types=groupFeeTypes(g);
+      const bills=groupBillNos(g);
+      const customs=[...new Set(String(g.customs||'').split('、').filter(Boolean))].join('、');
+      openDrawer(`开票申请 ${index+1} · 财务审核`,`${flowStepBar('auditing')}
+        <div class="info">
+          <div><label>申请单</label><span>${g.appNo}</span></div>
+          <div><label>来源请款单</label><span>${bills}</span></div>
+          <div><label>客户 / 抬头</label><span>${g.customer} / ${g.title}</span></div>
+          <div><label>费用类型汇总</label><span>${types}</span></div>
+          <div><label>费用行数</label><span>${(g.lines||[]).length}</span></div>
+          <div><label>申请合计金额</label><span><b>${g.ccy} ${money2(sum)}</b></span></div>
+        </div>
+        <div class="section-title">费用明细（合计见上）</div>
+        <div class="table-wrap"><table class="mini-table"><thead><tr><th>费用</th><th>税率</th><th>申请含税 / 未税</th><th>依据</th></tr></thead><tbody>
+          ${g.lines.map(line=>`<tr><td>${line.wb} ${line.fee}</td><td>${line.tax}</td><td>${money2(line.applyGross??line.gross)} / ${money2(netOf(line.applyGross??line.gross,line.tax))}</td><td>${ruleHint(line)}${line.reason?` · ${line.reason}`:''}</td></tr>`).join('')}
+          <tr><td colspan="2"><b>合计</b></td><td><b>${money2(sum)}</b></td><td></td></tr>
+        </tbody></table></div>
+        <div class="section-title">发票备注</div>
+        <div class="notice info">${g.remark||(customs?`报关单号：${customs}`:'无报关单号')}</div>
+        <div class="notice warn"><b>直客抬头风险：</b>同一抬头或维护关联只提示财务，不阻断，可以催办。 <button class="btn" type="button" onclick="notify('已催办加急。抬头风险不阻断审核。')">催办加急</button><br><span class="tag t-yellow">待确认</span> 收款校验、锁账是否拦截。当前不拦截。</div>`,
+        `<button class="btn" type="button" onclick="cancelSnapshot(${index})">取消申请并释放占用</button><button class="btn" type="button" onclick="returnToBusiness(${index})">打回，退回业务补充</button><button class="btn primary" type="button" onclick="passFlowAudit(${index})">审核通过，生成导入任务</button>`);
+    }
+    function returnToBusiness(index){
+      const data=readSplitSnapshot();
+      const g=data.groups[index];
+      g.status='returned';
+      pushLog(g,'财务打回，退回业务补充或修改。占用未释放。');
+      writeSplit(data);
+      renderFlowBoard();
+      notify('已退回业务补充。来源费用行仍然占用。');
+      openDraftDrawer(index);
+    }
+    function passFlowAudit(index){
+      const data=readSplitSnapshot();
+      const g=data.groups[index];
+      g.status='import-ready';
+      pushLog(g,'审核通过，已生成税务系统导入任务。');
+      writeSplit(data);
+      renderFlowBoard();
+      const sum=groupSum(g);
+      const types=groupFeeTypes(g);
+      const bills=groupBillNos(g);
+      const amount=fmtAmt(g.ccy,sum);
+      const row=document.querySelector(`#auditRows tr[data-app="${g.appNo}"]`);
+      if(row) row.remove();
+      const left=document.querySelectorAll('#auditRows tr').length;
+      const nAudit=document.getElementById('nAudit');
+      if(nAudit) nAudit.textContent=String(left);
+      switchInvView('issued');
+      document.getElementById('issuedRows').insertAdjacentHTML('afterbegin',
+        `<tr data-app="${g.appNo}" data-title="${String(g.title||'').replace(/"/g,'')}" data-amount="${amount}" data-fee="${types.replace(/"/g,'')}">
+          <td><input class="issuedcheck" type="checkbox" onchange="syncIssuedSelected()" /></td>
+          <td>${g.appNo}</td>
+          <td>${g.customer} / ${g.title}</td>
+          <td>${bills}</td>
+          <td>${types}</td>
+          <td>${(g.lines||[]).length}</td>
+          <td><b>${amount}</b></td>
+          <td><span class="tag t-green">财务审核通过</span></td>
+          <td><span class="tag t-yellow export-st">待导出</span></td>
+          <td>${nowText()}</td>
+        </tr>`);
+      const pub=document.getElementById('nPublish');
+      if(pub){const n=parseInt(pub.textContent,10)||0;pub.textContent=String(n+1);}
+      syncIssuedSelected();
+      notify('审核通过，列表金额为申请合计；已生成税务导入任务。');
+      openImportTask(index);
+    }
+    function openImportTask(index){
+      const g=readSplitSnapshot().groups[index];
+      const failed=g.status==='import-failed';
+      openDrawer(`开票申请 ${index+1} · 税务导入`,`${flowStepBar(g.status)}
+        <div class="notice ${failed?'warn':'info'}">${failed?`<b>上次导入失败：</b>${g.failReason||'—'}。请修正后重新导出。`:'审核已通过。请导出税务模板并导入。导入成功后回写已开票，再发布到业务端和客户端。'}</div>
+        <div class="info"><div><label>申请单</label><span>${g.appNo}</span></div><div><label>抬头</label><span>${g.title}</span></div></div>
+        ${failed?'':'<div class="form-item" style="margin-top:8px"><label>若导入失败，填写原因</label><textarea id="importFailReason" placeholder="例如：税号不符、备注超长"></textarea></div>'}`,
+        `<button class="btn" type="button" onclick="notify('已导出税务导入模板')">导出模板</button>${failed?`<button class="btn primary" type="button" onclick="reexportFlow(${index})">修正后重新导出</button>`:`<button class="btn" type="button" onclick="markImportFail(${index})">导入失败</button><button class="btn primary" type="button" onclick="markImportOk(${index})">导入成功</button>`}`);
+    }
+    function markImportFail(index){
+      const reason=document.getElementById('importFailReason')?.value.trim();
+      if(!reason)return notify('请填写导入失败原因');
+      const data=readSplitSnapshot();
+      const g=data.groups[index];
+      g.status='import-failed';
+      g.failReason=reason;
+      pushLog(g,`税务导入失败：${reason}`);
+      writeSplit(data);
+      renderFlowBoard();
+      notify('已记录失败原因。修正后可重新导出。');
+      openImportTask(index);
+    }
+    function reexportFlow(index){
+      const data=readSplitSnapshot();
+      const g=data.groups[index];
+      g.status='import-ready';
+      pushLog(g,'财务已修正，重新生成导入任务。');
+      writeSplit(data);
+      renderFlowBoard();
+      openImportTask(index);
+    }
+    function markImportOk(index){
+      const data=readSplitSnapshot();
+      const g=data.groups[index];
+      g.status='invoiced';
+      g.invoiceNo=`FP20261201${String(index+1).padStart(2,'0')}`;
+      pushLog(g,`税务导入成功，申请状态已回写为已开票，发票号 ${g.invoiceNo}。`);
+      writeSplit(data);
+      renderFlowBoard();
+      openPublish(index);
+    }
+    function openPublish(index){
+      const g=readSplitSnapshot().groups[index];
+      openDrawer(`开票申请 ${index+1} · 已开票`,`${flowStepBar(g.status)}
+        <div class="notice info">导入成功。申请状态为已开票。发布后业务端和客户端同时可见，内部备注不发布。</div>
+        <div class="info"><div><label>发票号</label><span>${g.invoiceNo||'—'}</span></div><div><label>抬头</label><span>${g.title}</span></div></div>
+        ${logList(g)}`,
+        `<button class="btn primary" type="button" onclick="publishFlow(${index})">发布到业务端和客户端</button>`);
+    }
+    function publishFlow(index){
+      const data=readSplitSnapshot();
+      const g=data.groups[index];
+      g.status='published';
+      pushLog(g,'已发布到业务端和客户端。申请、审核、导出、发布日志保留。');
+      writeSplit(data);
+      renderFlowBoard();
+      notify('开票结果已发布到业务端和客户端。');
+      openFlowLogs(index);
+    }
+    function logList(g){
+      const logs=g.logs||[];
+      if(!logs.length)return '<div class="muted">暂无日志</div>';
+      return `<div class="section-title">申请 / 审核 / 导出 / 发布日志</div><ul class="check-list">${logs.map(item=>`<li><span class="dot ok"></span><span>${item.at} ${item.text}</span></li>`).join('')}</ul>`;
+    }
+    function openFlowLogs(index){
+      const g=readSplitSnapshot().groups[index];
+      openDrawer(`开票申请 ${index+1} · ${FLOW_LABEL[g.status]||'记录'}`,`${flowStepBar(g.status)}${logList(g)}`,`<button class="btn" type="button" onclick="closeDrawer()">关闭</button>`);
+    }
+    showSplitBanner();
+    if(new URLSearchParams(location.search).get('from')==='bill-split')openBillSplitInvoice();
+
+    updateSelected();
+    (function resumeAuditPass(){
+      const q=new URLSearchParams(location.search);
+      const appNo=q.get('auditPass');
+      if(!appNo)return;
+      const title=q.get('title')||'';
+      const amount=q.get('amount')||'';
+      const fee=q.get('fee')||'';
+      passAudit(appNo,title,amount,fee);
+      history.replaceState(null,'',location.pathname+(location.hash||'#issued'));
+    })();
+  </script>
+
+</body>
+</html>

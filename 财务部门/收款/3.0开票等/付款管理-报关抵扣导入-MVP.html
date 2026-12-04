@@ -1,0 +1,1307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>付款管理(3)｜报关抵扣导入｜MVP</title>
+  <style>
+    :root {
+      --blue: #1762bd; --deep: #0d57b4; --line: #c7cfd7; --orange: #ff9200;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: auto; min-height: 100%;
+      overflow-x: auto; overflow-y: auto !important;
+    }
+    body {
+      font: 12px Arial, "Microsoft YaHei", sans-serif; color: #243447;
+      background: #fff;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    a { color: #1762bd; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .shell { min-height: 100vh; padding-left: 54px; position: relative; overflow: visible; }
+    .shell::before {
+      content: "IT(BT0022)  付款管理(3)";
+      position: fixed; inset: 49px 0 0 54px; pointer-events: none; z-index: 0;
+      background:
+        repeating-linear-gradient(-28deg, transparent 0 160px, rgba(120,150,180,.045) 160px 320px);
+      opacity: .9;
+    }
+    .side {
+      position: fixed; inset: 0 auto 0 0; width: 54px; background: var(--deep);
+      color: #d8e9fb; text-align: center; z-index: 2;
+    }
+    .brand {
+      height: 49px; display: grid; place-items: center; color: #fff;
+      border-bottom: 1px solid #3f81cf; font-size: 17px; font-weight: 800;
+    }
+    .nav { height: 55px; padding-top: 7px; font-size: 11px; }
+    .nav b { display: block; font-size: 17px; line-height: 24px; }
+    .nav.active { background: #ff9700; color: #fff; border-radius: 0 9px 9px 0; }
+    .top {
+      min-height: 49px; height: auto; background: #1762bd; color: #fff;
+      display: flex; flex-wrap: wrap; align-items: center; padding: 8px 14px; gap: 9px; row-gap: 6px;
+      position: relative; z-index: 1; overflow-x: auto;
+    }
+    .tab {
+      height: 34px; padding: 9px 15px; background: #2d70c4; border-radius: 6px; white-space: nowrap;
+      color: #fff; text-decoration: none; display: inline-flex; align-items: center;
+    }
+    .tab:hover { text-decoration: none; filter: brightness(1.08); }
+    .tab.active { background: #ff9000; }
+    .search {
+      margin-left: auto; width: 240px; height: 26px; border: 0; border-radius: 15px; padding: 0 14px;
+    }
+    .page { padding: 0 8px; position: relative; z-index: 1; overflow-x: auto; }
+    .filters {
+      display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)) 100px;
+      gap: 9px 8px; padding: 7px 10px 4px; border-bottom: 1px solid #e7eaee; background: #fff;
+    }
+    .f label { display: block; margin: 0 0 4px 2px; color: #435469; }
+    .f input, .f select {
+      width: 100%; height: 29px; border: 1px solid #d4dbe4; border-radius: 3px;
+      color: #243447; padding: 0 9px; background: #fff;
+    }
+    .f input::placeholder { color: #a5b0bd; }
+    .fa {
+      grid-column: 7; grid-row: 1 / span 2; display: flex; flex-direction: column;
+      gap: 5px; justify-content: center;
+    }
+    .btn {
+      height: 27px; padding: 0 10px; border: 1px solid #2d70c4; background: #286bc0;
+      color: #fff; border-radius: 3px; white-space: nowrap;
+    }
+    .btn:hover { filter: brightness(1.05); }
+    .btn.red { background: #ff6b6b; border-color: #ff6b6b; }
+    .btn.warn { background: #fa8c16; border-color: #fa8c16; }
+    .btn.ok { background: #0f9f6e; border-color: #0f9f6e; }
+    .btn.gray { background: #fff; color: #286bc0; border-color: #286bc0; }
+    .btn.link { background: none; border: none; color: #1762bd; height: auto; padding: 0 4px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .toolbar { padding: 7px 8px 3px; display: flex; gap: 7px; flex-wrap: wrap; background: #fff; }
+    .mk {
+      display: inline-block; padding: 0 4px; height: 14px; line-height: 12px; border-radius: 2px;
+      font-size: 10px; font-weight: 700; border: 1px solid #ffa39e; color: #cf1322;
+      background: #fff1f0; margin-left: 3px; vertical-align: 1px;
+    }
+    .status {
+      padding: 4px 8px 7px; display: flex; gap: 8px; border-bottom: 1px solid #ccd5df; background: #fff;
+    }
+    .status button {
+      height: 27px; border: 1px solid #c9d3df; background: #fff; border-radius: 4px;
+      padding: 0 11px; color: #47627f;
+    }
+    .status button.on { background: #ff9200; color: #fff; border-color: #ff9200; }
+    .gridwrap {
+      border: 1px solid #b7c0ca; overflow-x: auto; overflow-y: auto; max-height: 235px; background: #fff;
+    }
+    table { border-collapse: collapse; width: max-content; min-width: 100%; }
+    th, td {
+      height: 25px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+      padding: 3px 7px; white-space: nowrap; text-align: left; font-size: 11px;
+    }
+    th { background: #eef2f5; color: #4e5965; font-weight: 400; vertical-align: top; }
+    .cf {
+      display: block; height: 16px; margin-top: 4px; border: 1px solid #bbc4cc; background: #fff; width: 100%;
+    }
+    tbody tr:hover { background: #f5f9ff; }
+    tr.selected td { background: #bfe5fa; }
+    .sum td { background: #edf1f4; color: red; font-weight: 700; }
+    .neg { color: #cf1322; }
+    .pager {
+      display: flex; justify-content: flex-end; gap: 7px; height: 32px;
+      align-items: center; color: red; background: #fff; padding: 0 8px;
+    }
+    .pager span { color: #516170; }
+    .detail-title {
+      min-height: 43px; color: red; font-size: 14px; display: flex; align-items: end;
+      padding: 8px 10px; gap: 9px; flex-wrap: wrap; background: #fff;
+    }
+    .detail-title small { font-size: 11px; color: #5d7795; }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 8px 12px; }
+    .panel { border: 1px solid #c2ccd6; min-width: 0; background: #fff; }
+    .phead { height: 34px; padding: 6px 10px; color: #366ca8; display: flex; align-items: center; gap: 8px; }
+    .phead .ctl { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+    .phead input, .phead select {
+      height: 24px; border: 1px solid #d4dbe4; border-radius: 3px; padding: 0 6px;
+    }
+    .subtabs { display: flex; align-items: center; gap: 14px; }
+    .subtabs button {
+      border: none; background: none; color: #5d7795; padding: 0; height: auto; font-size: 12px;
+    }
+    .subtabs button.on { color: #1762bd; font-weight: 700; }
+    .pane-body { display: none; }
+    .pane-body.on { display: block; }
+    .tag {
+      display: inline-block; padding: 1px 6px; border: 1px solid #9dc8ed; color: #1762bd;
+      background: #eff8ff; border-radius: 3px; font-size: 11px;
+    }
+    .tag.green { color: #08764d; border-color: #a8ddb9; background: #eaf8f1; }
+    .tag.orange { color: #ad6800; border-color: #f4ce8d; background: #fff7e8; }
+    .tag.red { color: #cf1322; border-color: #ffa39e; background: #fff1f0; }
+    .tag.gray { color: #8c8c8c; border-color: #d9d9d9; background: #f5f5f5; }
+    .empty { height: 160px; text-align: center; color: #bfbfbf; vertical-align: middle; }
+    .toast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%) translateY(-10px);
+      background: rgba(0,0,0,.78); color: #fff; padding: 8px 16px; border-radius: 4px;
+      z-index: 50; opacity: 0; pointer-events: none; transition: .2s;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .mask {
+      position: fixed; inset: 0; background: #17283b73; display: none; z-index: 40;
+      align-items: stretch; justify-content: flex-end;
+    }
+    .mask.open { display: flex; }
+    .mask.center { align-items: center; justify-content: center; }
+    .drawer {
+      width: 920px; max-width: 96vw; background: #fff; height: 100%;
+      box-shadow: -4px 0 24px rgba(0,0,0,.18); display: flex; flex-direction: column;
+    }
+    .modal {
+      width: 920px; max-width: 96vw; max-height: 92vh; background: #fff; border-radius: 5px;
+      box-shadow: 0 16px 45px #001a3f55; display: flex; flex-direction: column;
+    }
+    .modal.sm { width: 560px; }
+    .mh, .dh {
+      padding: 12px 15px; background: #f4f7fa; border-bottom: 1px solid #d6dde5;
+      font-weight: 700; font-size: 15px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .mb, .db { padding: 14px 15px; overflow: auto; flex: 1; }
+    .mf, .df {
+      padding: 10px 15px; border-top: 1px solid #d6dde5; text-align: right; display: flex;
+      justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+    .form-row label { display: block; margin-bottom: 4px; color: #435469; }
+    .form-row input, .form-row select, .form-row textarea {
+      width: 100%; border: 1px solid #d4dbe4; border-radius: 3px; padding: 5px 8px; height: 30px;
+    }
+    .form-row textarea { height: auto; min-height: 64px; }
+    .kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+    .kpi .box { background: #f4f8fd; border: 1px solid #d5e3f2; border-radius: 4px; padding: 8px 10px; }
+    .kpi .lab { color: #6b7c90; font-size: 11px; }
+    .kpi .val { font-size: 16px; font-weight: 700; margin-top: 2px; }
+    .upload {
+      border: 1px dashed #91d5ff; background: #f0f9ff; border-radius: 4px; padding: 28px 24px;
+      text-align: center; color: #595959; margin: 10px 0 12px; cursor: pointer;
+    }
+    .upload b { color: #1762bd; }
+    .upload .fn { margin-top: 8px; font-weight: 700; color: #243447; }
+    .imp-ok { color: #08764d; font-weight: 700; }
+    .imp-fail { color: #cf1322; font-weight: 700; }
+    .modal.wide { width: 1100px; }
+    .kv { display: grid; grid-template-columns: 120px 1fr; gap: 6px 10px; }
+    .kv b { color: #6b7c90; font-weight: 500; }
+    .impact { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .impact .card {
+      border: 1px solid #d5e3f2; border-radius: 4px; padding: 8px 10px; background: #fafafa;
+    }
+    .impact .card h4 { margin: 0 0 4px; font-size: 12px; }
+    .impact .card.hi { border-color: #f4ce8d; background: #fffbf0; }
+    .impact .card.danger { border-color: #ffa39e; background: #fff1f0; }
+    .revoke-block {
+      margin: 0 0 10px; padding: 10px 12px; border: 1px solid #ffa39e; border-radius: 4px;
+      background: #fff1f0; color: #a8071a; line-height: 1.6;
+    }
+    .revoke-steps { margin: 0 0 10px; padding-left: 18px; color: #595959; line-height: 1.7; }
+    .sum-bar {
+      display: flex; gap: 14px; flex-wrap: wrap; padding: 8px 10px; background: #f4f8fd;
+      border: 1px solid #d5e3f2; border-radius: 4px; margin-bottom: 10px;
+    }
+    .sec { margin: 12px 0 6px; font-weight: 700; color: #173d68; }
+    .log-list { margin: 0; padding: 0; list-style: none; }
+    .log-list li {
+      padding: 7px 0; border-bottom: 1px dashed #e7eaee;
+      display: grid; grid-template-columns: 140px 88px 1fr; gap: 8px;
+    }
+    .log-list .t { color: #8c8c8c; }
+    .log-list .a { color: #1762bd; font-weight: 700; }
+    @media (max-width: 1100px) {
+      .filters { grid-template-columns: repeat(3, minmax(150px, 1fr)) 100px; }
+      .fa { grid-column: 4; grid-row: 1 / span 4; }
+      .split, .form-grid, .kpi, .impact { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<aside class="side">
+  <div class="brand">TX</div>
+  <div class="nav"><b>◉</b>首页</div>
+  <div class="nav"><b>▦</b>企业</div>
+  <div class="nav"><b>🚚</b>运单</div>
+  <div class="nav"><b>▣</b>客服</div>
+  <div class="nav"><b>⚙</b>操作</div>
+  <div class="nav"><b>●</b>海外</div>
+  <div class="nav active"><b>¥</b>财务</div>
+</aside>
+
+<main class="shell">
+  <header class="top">
+    <a class="tab" href="./3.0-模块导航.html" onclick="location.assign(this.href);return false;">3.0导航</a>
+    <a class="tab" href="./财务开票-拖车费-MVP.html" onclick="location.assign(this.href);return false;">开票管理(3) ×</a>
+    <a class="tab" href="./请款单管理-指定票件整合-MVP.html" onclick="location.assign(this.href);return false;">请款单(3) ×</a>
+    <a class="tab" href="./财务开票-数电普票模版预览-MVP.html" onclick="location.assign(this.href);return false;">数电普票 ×</a>
+    <a class="tab" href="./客户管理-中信保合同账期-MVP.html" onclick="location.assign(this.href);return false;">客户管理(3) ×</a>
+    <a class="tab active" href="./付款管理-报关抵扣导入-MVP.html" onclick="location.assign(this.href);return false;">付款管理(3) ×</a>
+    <a class="tab" href="./收款管理-自动核销与人工核销-MVP.html" onclick="location.assign(this.href);return false;">收款管理(3) ×</a>
+    <a class="tab" href="./报关直付抵扣-PRD-20261203.md" onclick="location.assign(this.href);return false;">抵扣PRD ×</a>
+    <a class="tab" href="./报关抵扣-应付应收字段取值说明-20261203.md" onclick="location.assign(this.href);return false;">字段取值 ×</a>
+    <input class="search" placeholder="菜单搜索" />
+    <b>IT(BT0022)</b>
+    <span>🔔99+</span>
+  </header>
+
+  <section class="page">
+    <div class="filters">
+      <div class="f"><label>服务商名称</label><input id="fSp" placeholder="请输入服务商 / 报关行" /></div>
+      <div class="f"><label>凭证编号</label><input id="fVoucher" placeholder="请输入凭证编号" /></div>
+      <div class="f"><label>运单号</label><input id="fWb" placeholder="请输入运单号或客户单号" /></div>
+      <div class="f"><label>交易流水号</label><input id="fFlow" placeholder="请输入交易流水号" /></div>
+      <div class="f"><label>创建时间</label><input placeholder="请选择创建时间 - 结束日期" /></div>
+      <div class="f"><label>付款时间</label><input placeholder="请选择付款时间 - 结束日期" /></div>
+      <div class="f"><label>认领时间</label><input placeholder="请选择认领时间 - 结束日期" /></div>
+      <div class="f"><label>结算方式</label><select><option>请选择结算方式</option><option>银行转账</option><option>现金</option></select></div>
+      <div class="f"><label>财务摘要</label><select><option>请选择财务摘要</option><option>报关费</option><option>运费</option></select></div>
+      <div class="f"><label>交割方式</label><select><option>请选择交割方式</option><option>现金</option><option>非现金</option><option>转账</option></select></div>
+      <div class="f"><label>币别</label><select><option>请选择币别</option><option selected>CNY</option><option>USD</option></select></div>
+      <div class="f"><label>抵扣处理状态 <span class="mk" title="3.0">3</span></label>
+        <select id="fDeductSt">
+          <option value="all">全部</option>
+          <option>处理中</option>
+          <option>已完成</option>
+          <option>已撤销</option>
+        </select>
+      </div>
+      <div class="f"><label>导入批次 <span class="mk" title="3.0">3</span></label><input id="fBatch" placeholder="请输入导入批次号" /></div>
+      <div class="fa">
+        <button type="button" class="btn" id="btnMore">⌕ 更多筛选</button>
+        <button type="button" class="btn" id="btnReset">↻ 条件重置</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button type="button" class="btn" id="btnSearch">⌕ 查询数据</button>
+      <button type="button" class="btn">✎ 新建现金付款</button>
+      <button type="button" class="btn">✎ 新建非现金付款</button>
+      <button type="button" class="btn">✎ 修改汇率</button>
+      <button type="button" class="btn">✎ 修改服务商</button>
+      <button type="button" class="btn">✎ 修改备注</button>
+      <button type="button" class="btn">✎ 修改结算方式</button>
+      <button type="button" class="btn">✎ 修改财务摘要</button>
+      <button type="button" class="btn">✎ 修改收款账号</button>
+      <button type="button" class="btn">✎ 修改银行账户</button>
+      <button type="button" class="btn">✎ 修改付款时间</button>
+      <button type="button" class="btn">✎ 快递核销</button>
+      <button type="button" class="btn">✎ 快速撤销</button>
+      <button type="button" class="btn">✎ 作废付款</button>
+      <button type="button" class="btn">⌕ 查看凭证</button>
+      <span class="mk" title="3.0">3</span>
+      <button type="button" class="btn warn" id="btnImport">✎ 报关抵扣导入</button>
+      <button type="button" class="btn red" id="btnToolbarRevoke">撤销报关抵扣</button>
+    </div>
+
+    <div class="status" id="stTabs">
+      <button type="button" class="on" data-st="all">全部</button>
+      <button type="button" data-st="wait">待核销</button>
+      <button type="button" data-st="done">已核销</button>
+      <button type="button" data-st="void">作废</button>
+    </div>
+
+    <div class="gridwrap">
+      <table>
+        <thead>
+          <tr id="head"></tr>
+        </thead>
+        <tbody id="body"></tbody>
+        <tfoot id="foot"></tfoot>
+      </table>
+    </div>
+    <div class="pager"><b id="pagerCnt">共 0 条</b><span>50条/页　‹　1　2　›　前往　1　页</span></div>
+
+    <div class="detail-title" id="detailTitle">请选择一笔付款凭证查看核销明细。</div>
+
+    <div class="split" id="normalSplit">
+      <section class="panel">
+        <div class="phead">
+          <div class="subtabs" id="leftTabs">
+            <button type="button" class="on" data-pane="adv">预支销账明细</button>
+            <button type="button" data-pane="bill">账单明细</button>
+            <button type="button" data-pane="deduct">报关抵扣明细 <span class="mk" title="3.0">3</span></button>
+          </div>
+          <div class="ctl">
+            <input id="qLeft" placeholder="请输入单号" />
+            <button type="button" class="btn">查询</button>
+            <button type="button" class="btn gray">重置</button>
+          </div>
+        </div>
+
+        <div class="pane-body on" id="paneAdv">
+          <div class="gridwrap" style="max-height:220px;border:0;border-top:1px solid #c2ccd6">
+            <table>
+              <thead>
+                <tr>
+                  <th><input type="checkbox" /></th>
+                  <th>主体单号<div class="cf"></div></th>
+                  <th>客户单号<div class="cf"></div></th>
+                  <th>单号<div class="cf"></div></th>
+                  <th>总金额<div class="cf"></div></th>
+                  <th>核销金额<div class="cf"></div></th>
+                  <th>核销时间<div class="cf"></div></th>
+                </tr>
+              </thead>
+              <tbody id="tbodyLeft"><tr><td class="empty" colspan="7">No Rows To Show</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="pane-body" id="paneBill">
+          <div class="gridwrap" style="max-height:220px;border:0;border-top:1px solid #c2ccd6">
+            <table>
+              <thead>
+                <tr>
+                  <th><input type="checkbox" /></th>
+                  <th>业务时间<div class="cf"></div></th>
+                  <th>客户单号<div class="cf"></div></th>
+                  <th>运单号<div class="cf"></div></th>
+                  <th>总应付<div class="cf"></div></th>
+                  <th>已核金额<div class="cf"></div></th>
+                  <th>未核金额<div class="cf"></div></th>
+                </tr>
+              </thead>
+              <tbody><tr><td class="empty" colspan="7">No Rows To Show</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="pane-body" id="paneDeduct">
+          <div style="padding:8px 10px;border-top:1px solid #c2ccd6">
+            <span id="deductBrief" style="color:#243447"></span>
+          </div>
+          <div class="gridwrap" style="max-height:180px;border:0;border-top:1px solid #c2ccd6">
+            <table>
+              <thead>
+                <tr>
+                  <th><input type="checkbox" /></th>
+                  <th>来源流水号<div class="cf"></div></th>
+                  <th>运单号<div class="cf"></div></th>
+                  <th>来源抵扣金额<div class="cf"></div></th>
+                  <th>关联应收报关费<div class="cf"></div></th>
+                  <th>本次核销<div class="cf"></div></th>
+                  <th>转客户余额<div class="cf"></div></th>
+                  <th>明细状态<div class="cf"></div></th>
+                </tr>
+              </thead>
+              <tbody id="tbodyDeduct"><tr><td class="empty" colspan="8">请选择报关抵扣凭证</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="phead">
+          待核销应付
+          <div class="ctl">
+            <input placeholder="请输入单号" />
+            <input type="date" />
+            <span>~</span>
+            <input type="date" />
+            <button type="button" class="btn">查询</button>
+            <button type="button" class="btn gray">重置</button>
+          </div>
+        </div>
+        <div class="gridwrap" style="max-height:220px;border:0;border-top:1px solid #c2ccd6">
+          <table>
+            <thead>
+              <tr>
+                <th><input type="checkbox" /></th>
+                <th>生成时间<div class="cf"></div></th>
+                <th>客户单号<div class="cf"></div></th>
+                <th>单号<div class="cf"></div></th>
+                <th>总应付<div class="cf"></div></th>
+                <th>已核销金额<div class="cf"></div></th>
+                <th>待核销金额<div class="cf"></div></th>
+              </tr>
+            </thead>
+            <tbody id="tbodyRight"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<!-- 导入弹窗：对齐批量导入应付成本；失败行提示，不阻断成功行 -->
+<div class="mask center" id="importMask">
+  <div class="modal wide">
+    <div class="mh">批量导入报关抵扣 <span class="mk" title="3.0">3</span> <button type="button" class="btn link" data-close="importMask">×</button></div>
+    <div class="mb">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="btn" id="btnTpl">模板下载</button>
+        <span style="color:#8c8c8c">失败行不阻断成功行。合并键：客户＋报关行＋水单付款日期。币别固定 CNY（非导入必填）。冲突失败行可勾选确认水单后追加收款备注；普通失败行不可勾选，须修正后重传。</span>
+      </div>
+      <div class="upload" id="uploadZone">
+        将 Excel 文件放在此处 or <b>上传Excel</b>
+        <div class="fn" id="uploadFn">未选择文件</div>
+      </div>
+      <div class="kpi" id="impKpi" style="display:none">
+        <div class="box"><div class="lab">本批次</div><div class="val" id="kpiBatch">—</div></div>
+        <div class="box"><div class="lab">总行数</div><div class="val" id="kpiTotal">0</div></div>
+        <div class="box"><div class="lab">成功</div><div class="val" style="color:#08764d" id="kpiOk">0</div></div>
+        <div class="box"><div class="lab">失败</div><div class="val" style="color:#cf1322" id="kpiFail">0</div></div>
+      </div>
+      <div class="gridwrap" style="max-height:360px">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:36px"><input type="checkbox" id="impCkAll" /></th>
+              <th>序号</th>
+              <th>导入结果</th>
+              <th>来源流水号</th>
+              <th>*水单付款日期</th>
+              <th>匹配报关行</th>
+              <th>*客户</th>
+              <th>客户单号</th>
+              <th>币别</th>
+              <th>*抵扣金额</th>
+              <th>错误信息</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyImport"><tr><td colspan="11" style="text-align:center;color:#8c8c8c">暂无数据</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="mf">
+      <button type="button" class="btn gray" id="btnPrecheck">去刷新</button>
+      <button type="button" class="btn" id="btnCommitBatch" disabled>确定</button>
+      <button type="button" class="btn gray" data-close="importMask">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 关联应收 -->
+<div class="mask center" id="linkMask">
+  <div class="modal sm">
+    <div class="mh">关联应收报关费 <button type="button" class="btn link" data-close="linkMask">×</button></div>
+    <div class="mb">
+      <div class="form-grid">
+        <div class="form-row"><label>客户</label><input id="linkCust" disabled /></div>
+        <div class="form-row"><label>币种</label><input id="linkCur" disabled /></div>
+        <div class="form-row" style="grid-column:1/-1"><label>应收报关费</label>
+          <select id="linkAr">
+            <option value="AR-HT-1202-01|1800">AR-HT-1202-01 · 运单 FBA15MTB479C · 剩余可核 1,800.00</option>
+            <option value="AR-HT-1202-02|2200">AR-HT-1202-02 · 运单 FBA15NQP882A · 剩余可核 2,200.00</option>
+            <option value="AR-HT-1202-03|960">AR-HT-1202-03 · 无运单 · 剩余可核 960.00</option>
+          </select>
+        </div>
+        <div class="form-row"><label>本次核销抵扣金额</label><input id="linkAmt" type="number" /></div>
+        <div class="form-row"><label>自动转客户余额</label><input id="linkBal" disabled /></div>
+        <div class="form-row" style="grid-column:1/-1"><label>处理备注</label><textarea id="linkNote" placeholder="可选"></textarea></div>
+      </div>
+    </div>
+    <div class="mf">
+      <button type="button" class="btn gray" data-close="linkMask">取消</button>
+      <button type="button" class="btn" id="btnSaveLink">保存关联</button>
+    </div>
+  </div>
+</div>
+
+<!-- 撤销 -->
+<div class="mask center" id="revokeMask">
+  <div class="modal sm">
+    <div class="mh">撤销报关抵扣 <span class="mk" title="3.0">3</span> <button type="button" class="btn link" data-close="revokeMask">×</button></div>
+    <div class="mb" id="revokeBody"></div>
+    <div class="mf">
+      <button type="button" class="btn gray" data-close="revokeMask">取消</button>
+      <button type="button" class="btn red" id="btnDoRevoke">确认撤销</button>
+    </div>
+  </div>
+</div>
+
+<!-- 详情 -->
+<div class="mask" id="detailMask">
+  <div class="drawer">
+    <div class="dh">报关抵扣详情 <span class="mk" title="3.0">3</span> <button type="button" class="btn link" data-close="detailMask">×</button></div>
+    <div class="db" id="detailBody"></div>
+    <div class="df">
+      <button type="button" class="btn gray" data-close="detailMask">关闭</button>
+      <span class="mk" title="3.0">3</span>
+      <button type="button" class="btn gray" id="btnDetailRematch">重新匹配</button>
+      <button type="button" class="btn ok" id="btnDetailConfirm">提交确认</button>
+      <button type="button" class="btn red" id="btnDetailRevoke" style="display:none">撤销报关抵扣</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function toast(msg) {
+    var el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.remove("show"); }, 2400);
+  }
+  function money(n) {
+    return Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function openMask(id) { $(id).classList.add("open"); }
+  function closeMask(id) { $(id).classList.remove("open"); }
+  document.querySelectorAll("[data-close]").forEach(function (btn) {
+    btn.addEventListener("click", function () { closeMask(btn.getAttribute("data-close")); });
+  });
+
+  var COLS = [
+    "序号", "凭证编号", "凭证状态",
+    "抵扣处理状态<span class=\"mk\" title=\"3.0\">3</span>",
+    "导入批次<span class=\"mk\" title=\"3.0\">3</span>",
+    "客户",
+    "创建时间", "认领时间", "付款时间", "服务商代码", "服务商名称", "币别",
+    "数据来源", "收支标识", "付款金额", "汇率", "已核金额", "可核金额",
+    "账户名称（核销名）", "备注", "创建人"
+  ];
+
+  /* 合并键：客户＋报关行＋水单付款日期；币别固定 CNY；不匹配报关行账户；无分客户 */
+  var PAYS = [
+    {
+      id: "2012000221", st: "待核销", stKey: "wait", biz: "deduct",
+      deductSt: "处理中", abnormal: false, err: "",
+      batch: "BAT20261202001",
+      created: "2026-12-02 09:12:08", claim: "—", payAt: "2026-12-02 00:00:00",
+      code: "SHLJ", name: "上海联检报关有限公司", cur: "CNY", src: "报关抵扣导入",
+      side: "支出", amt: -5000, rate: "1", written: 0, open: 5000,
+      acct: "—", remark: "同客户同报关行同日合并", op: "财务·陈",
+      rawBroker: "上海联检报关有限公司", matchBroker: "上海联检报关有限公司",
+      customer: "海拓(C-8801)", amount: 5000,
+      writeOffTotal: 5000, balanceTotal: 0,
+      recvVoucher: "", writeOffCnt: 0, failStep: "",
+      lines: [
+        { srcNo: "SRC-1202-001", wb: "FBA15MTB479C", billNo: "BG20261202018", bizNo: "TX260202018",
+          srcAmt: 3200, arFee: "AR-HT-1202-01", writeOffAmt: 3200, balanceAmt: 0, lineSt: "已关联" },
+        { srcNo: "SRC-1202-006", wb: "FBA15NQP882A", billNo: "BG20261202025", bizNo: "TX260202025",
+          srcAmt: 1800, arFee: "AR-HT-1202-02", writeOffAmt: 1800, balanceAmt: 0, lineSt: "已关联" }
+      ]
+    },
+    {
+      id: "2012000228", st: "待核销", stKey: "wait", biz: "deduct",
+      deductSt: "处理中", abnormal: false, err: "",
+      batch: "BAT20261202001",
+      created: "2026-12-02 09:18:40", claim: "—", payAt: "2026-12-02 00:00:00",
+      code: "BGHDL", name: "苏州浩登来报关行", cur: "CNY", src: "报关抵扣导入",
+      side: "支出", amt: -4200, rate: "1", written: 0, open: 4200,
+      acct: "—", remark: "含超额转余额", op: "财务·陈",
+      rawBroker: "浩登来", matchBroker: "苏州浩登来报关行",
+      customer: "优拓(C-8803)", amount: 4200,
+      writeOffTotal: 3000, balanceTotal: 1200,
+      recvVoucher: "", writeOffCnt: 0, failStep: "",
+      lines: [
+        { srcNo: "SRC-1202-002", wb: "FBA15KKL103D", billNo: "BG20261202019", bizNo: "TX260202019",
+          srcAmt: 3000, arFee: "AR-YT-1202-01", writeOffAmt: 3000, balanceAmt: 0, lineSt: "已关联" },
+        { srcNo: "SRC-1202-007", wb: "", billNo: "BG20261202033", bizNo: "",
+          srcAmt: 1200, arFee: "AR-YT-1202-01", writeOffAmt: 0, balanceAmt: 1200, lineSt: "已关联" }
+      ]
+    },
+    {
+      id: "2012000230", st: "待核销", stKey: "wait", biz: "deduct",
+      deductSt: "处理中", abnormal: false, err: "",
+      batch: "BAT20261202001",
+      created: "2026-12-02 09:22:11", claim: "—", payAt: "2026-12-02 00:00:00",
+      code: "NBHT", name: "宁波海通报关行", cur: "CNY", src: "报关抵扣导入",
+      side: "支出", amt: -960, rate: "1", written: 0, open: 960,
+      acct: "—", remark: "运单为空待关联应收", op: "财务·陈",
+      rawBroker: "宁波海通报关行", matchBroker: "宁波海通报关行",
+      customer: "联洲(C-8802)", amount: 960,
+      writeOffTotal: 0, balanceTotal: 0,
+      recvVoucher: "", writeOffCnt: 0, failStep: "",
+      lines: [
+        { srcNo: "SRC-1202-008", wb: "", billNo: "BG20261202040", bizNo: "",
+          srcAmt: 960, arFee: "", writeOffAmt: 0, balanceAmt: 0, lineSt: "待关联应收" }
+      ]
+    },
+    {
+      id: "2012000155", st: "待核销", stKey: "wait", biz: "deduct",
+      deductSt: "处理中", abnormal: true, err: "报关行未匹配",
+      batch: "BAT20261128002",
+      created: "2026-11-28 11:05:33", claim: "—", payAt: "2026-11-28 00:00:00",
+      code: "—", name: "浩登来报关行(未匹配)", cur: "CNY", src: "报关抵扣导入",
+      side: "支出", amt: -980, rate: "1", written: 0, open: 980,
+      acct: "—", remark: "异常单据", op: "财务·陈",
+      rawBroker: "浩登来报关行XX", matchBroker: "—",
+      customer: "铭信(C-8804)", amount: 980,
+      writeOffTotal: 0, balanceTotal: 0,
+      recvVoucher: "", writeOffCnt: 0, failStep: "",
+      lines: [
+        { srcNo: "SRC-1128-002", wb: "FBA15AABB001", billNo: "BG20261128002", bizNo: "TX261128002",
+          srcAmt: 980, arFee: "", writeOffAmt: 0, balanceAmt: 0, lineSt: "异常" }
+      ]
+    },
+    {
+      id: "2012000198", st: "已核销", stKey: "done", biz: "deduct",
+      deductSt: "已完成", abnormal: false, err: "",
+      batch: "BAT20261201003",
+      created: "2026-12-01 15:40:11", claim: "2026-12-01 16:02:09", payAt: "2026-12-01 00:00:00",
+      code: "NBHT", name: "宁波海通报关行", cur: "CNY", src: "报关抵扣导入",
+      side: "支出", amt: -1500, rate: "1", written: 1500, open: 0,
+      acct: "—", remark: "已同步收款支出凭证", op: "财务·徐",
+      rawBroker: "宁波海通报关行", matchBroker: "宁波海通报关行",
+      customer: "联洲(C-8802)", amount: 1500,
+      writeOffTotal: 1500, balanceTotal: 0,
+      recvVoucher: "SK-BG-20261201-008", writeOffCnt: 1, failStep: "",
+      balanceUsed: false, periodLocked: false,
+      revokeAt: "", revokeBy: "", revokeReason: "",
+      lines: [
+        { srcNo: "SRC-1201-007", wb: "FBA15ZZZ900", billNo: "BG20261201009", bizNo: "TX260201009",
+          srcAmt: 1500, arFee: "AR-LZ-1201-07", writeOffAmt: 1500, balanceAmt: 0, lineSt: "已关联" }
+      ]
+    },
+    {
+      id: "2012000101", st: "已核销", stKey: "done", biz: "normal",
+      deductSt: "—", abnormal: false, err: "", batch: "—",
+      created: "2026-12-02 10:22:41", claim: "2026-12-02 10:40:18", payAt: "2026-12-02 00:00:00",
+      code: "SHXD", name: "上海迅达物流", cur: "CNY", src: "手工录入",
+      side: "支出", amt: -12580.5, rate: "1", written: 12580.5, open: 0,
+      acct: "迅达-对公户", remark: "", op: "财务·李", customer: "", lines: []
+    },
+    {
+      id: "2011113008", st: "作废", stKey: "void", biz: "normal",
+      deductSt: "—", abnormal: false, err: "", batch: "—",
+      created: "2026-11-30 09:01:05", claim: "—", payAt: "2026-11-30 00:00:00",
+      code: "SZGW", name: "深圳港务代理", cur: "CNY", src: "手工录入",
+      side: "支出", amt: -2000, rate: "1", written: 0, open: 0,
+      acct: "港务-基本户", remark: "作废", op: "财务·李", customer: "", lines: []
+    }
+  ];
+
+  var RIGHT = [
+    ["2026-08-26 14:20:11", "FBA15MTB479C", "ICU00001224180", 860, 0, 860],
+    ["2026-08-26 11:05:02", "FBA15NQP882A", "ICU00001224011", 1260, 400, 860],
+    ["2026-08-25 16:48:33", "FBA15KKL103D", "ICU00001223890", 540, 540, 0],
+    ["2026-08-24 09:12:00", "FBA15AABB001", "ICU00001223001", -1000.02, 0, -1000.02]
+  ];
+
+  var IMPORT_ROWS = [];
+  var selectedId = null;
+  var tabSt = "all";
+  var linkTarget = null;
+  var linkLineIdx = -1;
+
+  function deductTag(st) {
+    if (!st || st === "—") return "—";
+    var cls = "gray";
+    if (st === "处理中") cls = "orange";
+    if (st === "已完成") cls = "green";
+    if (st === "已撤销") cls = "red";
+    return '<span class="tag ' + cls + '">' + st + "</span>";
+  }
+  function lineTag(st) {
+    var cls = "red";
+    if (st === "已关联") cls = "green";
+    else if (st === "待关联应收") cls = "orange";
+    else if (st === "已冲回") cls = "gray";
+    return '<span class="tag ' + cls + '">' + st + "</span>";
+  }
+  function nowStr() {
+    var d = new Date();
+    function p(n) { return n < 10 ? "0" + n : "" + n; }
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " +
+      p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+  function revokeBlockReason(p) {
+    if (!p || p.biz !== "deduct") return "请选择报关抵扣付款记录";
+    if (p.deductSt === "已撤销") return "该记录已撤销，不可再次撤销；需更正请重新导入或重新发起";
+    if (p.deductSt !== "已完成") return "仅「已完成」可撤销报关抵扣（当前：" + (p.deductSt || "—") + "）";
+    if (p.balanceUsed) return "自动转入的客户余额已被后续使用，请先冲正余额使用记录后再撤销";
+    if (p.periodLocked) return "关联凭证处于关账或不可逆状态，按现网关账规则不可撤销";
+    return "";
+  }
+  function abnTag(p) {
+    if (p.biz !== "deduct") return "—";
+    return p.abnormal
+      ? '<span class="tag red">是</span>'
+      : '<span class="tag green">否</span>';
+  }
+  function lineStats(p) {
+    var lines = p.lines || [];
+    var linked = lines.filter(function (l) { return l.lineSt === "已关联"; }).length;
+    var pending = lines.filter(function (l) { return l.lineSt === "待关联应收"; }).length;
+    return { total: lines.length, linked: linked, pending: pending };
+  }
+  function canSubmit(p) {
+    if (!p || p.biz !== "deduct" || p.deductSt !== "处理中" || p.abnormal) return false;
+    var lines = p.lines || [];
+    if (!lines.length) return false;
+    return lines.every(function (l) { return l.lineSt === "已关联"; });
+  }
+  function recalcTotals(p) {
+    var w = 0, b = 0, a = 0;
+    (p.lines || []).forEach(function (l) {
+      a += Number(l.srcAmt) || 0;
+      w += Number(l.writeOffAmt) || 0;
+      b += Number(l.balanceAmt) || 0;
+    });
+    p.amount = a; p.amt = -a; p.open = a - (p.written || 0);
+    p.writeOffTotal = w; p.balanceTotal = b;
+  }
+
+  function filtered() {
+    var ds = $("fDeductSt").value;
+    var batch = ($("fBatch").value || "").trim();
+    var sp = ($("fSp").value || "").trim();
+    var vid = ($("fVoucher").value || "").trim();
+    return PAYS.filter(function (p) {
+      if (tabSt !== "all" && p.stKey !== tabSt) return false;
+      if (ds !== "all" && (p.biz !== "deduct" || p.deductSt !== ds)) return false;
+      if (batch && String(p.batch).indexOf(batch) < 0) return false;
+      if (sp && String(p.name).indexOf(sp) < 0) return false;
+      if (vid && String(p.id).indexOf(vid) < 0) return false;
+      return true;
+    });
+  }
+
+  function renderHead() {
+    $("head").innerHTML = COLS.map(function (c, i) {
+      return "<th>" + (i === 0 ? '<input type="checkbox" id="chkAll" /> ' : "") + c + '<div class="cf"></div></th>';
+    }).join("");
+  }
+
+  function renderBody() {
+    var list = filtered();
+    $("pagerCnt").textContent = "共 " + list.length + " 条";
+    $("body").innerHTML = list.map(function (p, i) {
+      var sel = p.id === selectedId ? " selected" : "";
+      var stCls = p.stKey === "done" ? "green" : (p.stKey === "void" ? "gray" : "orange");
+      var cust = p.biz === "deduct" ? (p.customer || "—") : "—";
+      return "<tr class='" + sel + "' data-id='" + p.id + "'>" +
+        "<td><input type='checkbox' /> " + (i + 1) + "</td>" +
+        "<td><a href='javascript:;' class='act-detail' data-id='" + p.id + "'>" + p.id + "</a></td>" +
+        "<td><span class='tag " + stCls + "'>" + p.st + "</span></td>" +
+        "<td>" + (p.biz === "deduct" ? deductTag(p.deductSt) : "—") + "</td>" +
+        "<td>" + p.batch + "</td>" +
+        "<td>" + cust + "</td>" +
+        "<td>" + p.created + "</td>" +
+        "<td>" + p.claim + "</td>" +
+        "<td>" + p.payAt + "</td>" +
+        "<td>" + p.code + "</td>" +
+        "<td>" + p.name + "</td>" +
+        "<td>" + p.cur + "</td>" +
+        "<td>" + p.src + "</td>" +
+        "<td class='neg'>" + p.side + "</td>" +
+        "<td class='neg'>" + money(p.amt) + "</td>" +
+        "<td>" + p.rate + "</td>" +
+        "<td>" + money(p.written) + "</td>" +
+        "<td>" + money(p.open) + "</td>" +
+        "<td>" + p.acct + "</td>" +
+        "<td>" + p.remark + "</td>" +
+        "<td>" + p.op + "</td>" +
+        "</tr>";
+    }).join("") || "<tr><td colspan='21' class='empty'>无匹配数据</td></tr>";
+
+    var sumAmt = list.reduce(function (a, p) { return a + p.amt; }, 0);
+    $("foot").innerHTML = "<tr class='sum'><td colspan='2'>合计: " + list.length +
+      "</td><td colspan='12'></td><td class='neg'>" + money(sumAmt) +
+      "</td><td colspan='6'></td></tr>";
+  }
+
+  function renderRight() {
+    $("tbodyRight").innerHTML = RIGHT.map(function (r) {
+      var un = r[5];
+      return "<tr><td><input type='checkbox' /></td><td>" + r[0] + "</td><td>" + r[1] +
+        "</td><td>" + r[2] + "</td><td>" + money(r[3]) + "</td><td>" + money(r[4]) +
+        "</td><td class='" + (un < 0 ? "neg" : "") + "'>" + money(un) + "</td></tr>";
+    }).join("");
+  }
+
+  function getSelected() {
+    return PAYS.find(function (x) { return x.id === selectedId; });
+  }
+
+  function switchLeftPane(pane) {
+    $("leftTabs").querySelectorAll("button").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-pane") === pane);
+    });
+    $("paneAdv").classList.toggle("on", pane === "adv");
+    $("paneBill").classList.toggle("on", pane === "bill");
+    $("paneDeduct").classList.toggle("on", pane === "deduct");
+  }
+
+  function renderDeductRows(p) {
+    if (!p || p.biz !== "deduct") {
+      $("tbodyDeduct").innerHTML = "<tr><td class='empty' colspan='8'>请选择报关抵扣凭证</td></tr>";
+      $("deductBrief").innerHTML = "";
+      return;
+    }
+    var st = lineStats(p);
+    $("deductBrief").innerHTML =
+      "客户：" + p.customer +
+      "　明细 " + st.total + " 笔（已关联 " + st.linked + " / 待关联 " + st.pending + "）" +
+      "　金额：<b class='neg'>" + money(p.amt) + "</b> " + p.cur +
+      "　状态：" + deductTag(p.deductSt) +
+      (p.abnormal ? "　<span class='tag red'>异常</span> " + (p.err || "") : "") +
+      (p.balanceTotal > 0 ? "　转余额：" + money(p.balanceTotal) : "") +
+      (p.deductSt === "已完成" && p.recvVoucher ? "　收款凭证：" + p.recvVoucher : "");
+    $("tbodyDeduct").innerHTML = (p.lines || []).map(function (l, i) {
+      var wb = l.wb ? l.wb : "<span class='tag orange'>未关联</span>";
+      var act = (l.lineSt === "待关联应收" && p.deductSt === "处理中")
+        ? " <button type='button' class='btn link act-link' data-i='" + i + "'>关联应收</button>"
+        : "";
+      return "<tr>" +
+        "<td><input type='checkbox' /></td>" +
+        "<td>" + l.srcNo + "</td>" +
+        "<td>" + wb + act + "</td>" +
+        "<td class='neg'>" + money(l.srcAmt) + "</td>" +
+        "<td>" + (l.arFee || "—") + "</td>" +
+        "<td>" + money(l.writeOffAmt) + "</td>" +
+        "<td>" + money(l.balanceAmt) + "</td>" +
+        "<td>" + lineTag(l.lineSt) + "</td>" +
+        "</tr>";
+    }).join("") || "<tr><td class='empty' colspan='8'>无明细</td></tr>";
+  }
+
+  function selectPay(id) {
+    selectedId = id;
+    renderBody();
+    var p = getSelected();
+    if (!p) return;
+    $("detailTitle").innerHTML = "凭证编号：" + p.id + "　服务商：" + p.name +
+      "　结算币别：<b>" + p.cur + "</b>" +
+      (p.biz === "deduct" ? "　<small>批次 " + p.batch + " · 客户 " + p.customer + " · 明细 " + (p.lines || []).length + " 笔</small>" : "");
+    $("tbodyLeft").innerHTML = "<tr><td class='empty' colspan='7'>No Rows To Show</td></tr>";
+    renderDeductRows(p);
+    if (p.biz === "deduct") switchLeftPane("deduct");
+  }
+
+  function renderDetail(p) {
+    if (!p || p.biz !== "deduct") { toast("请选择报关抵扣记录"); return; }
+    var st = lineStats(p);
+    var linesHtml = (p.lines || []).map(function (l, i) {
+      var wb = l.wb ? l.wb : "<span class='tag orange'>未关联</span>";
+      var act = (l.lineSt === "待关联应收" && p.deductSt === "处理中")
+        ? " <button type='button' class='btn link act-link' data-i='" + i + "'>关联应收</button>"
+        : "";
+      return "<tr><td>" + l.srcNo + "</td><td>" + wb + act +
+        "</td><td class='neg'>" + money(l.srcAmt) + "</td><td>" + (l.arFee || "—") +
+        "</td><td>" + money(l.writeOffAmt) + "</td><td>" + money(l.balanceAmt) +
+        "</td><td>" + lineTag(l.lineSt) + "</td></tr>";
+    }).join("");
+
+    $("detailBody").innerHTML =
+      "<div class='sum-bar'>" +
+      "<span>客户：<b>" + p.customer + "</b></span>" +
+      "<span>报关行：<b>" + p.matchBroker + "</b></span>" +
+      "<span>水单付款日期：<b>" + p.payAt.slice(0, 10) + "</b></span>" +
+      "<span>币种：<b>" + p.cur + "</b></span>" +
+      "<span>抵扣合计：<b class='neg'>" + money(p.amount) + "</b></span>" +
+      "<span>明细：<b>" + st.total + "</b>（已关联 " + st.linked + " / 待关联 " + st.pending + "）</span>" +
+      "<span>转客户余额：<b>" + money(p.balanceTotal) + "</b></span>" +
+      "</div>" +
+      "<div class='sec'>基本信息</div><div class='kv'>" +
+      "<b>付款/抵扣流水号</b><span>" + p.id + "</span>" +
+      "<b>导入批次号</b><span>" + p.batch + "</span>" +
+      "<b>水单付款日期</b><span>" + p.payAt.slice(0, 10) + "（同步付款时间）</span>" +
+      "<b>客户</b><span>" + p.customer + "</span>" +
+      "<b>报关行</b><span>" + p.matchBroker + "</span>" +
+      "<b>币种 / 抵扣合计</b><span>" + p.cur + " · <span class='neg'>" + money(p.amount) + "</span></span>" +
+      "<b>抵扣处理状态</b><span>" + deductTag(p.deductSt) + "　异常：" + abnTag(p) +
+        (p.err ? " · " + p.err : "") + "</span></div>" +
+      "<div class='sec'>来源与匹配（本期仅匹配报关行主体）</div><div class='kv'>" +
+      "<b>报关行原始名称</b><span>" + p.rawBroker + "</span>" +
+      "<b>匹配报关行</b><span>" + p.matchBroker + "</span>" +
+      "<b>匹配说明</b><span>严格匹配标准名称 / 别名；不匹配报关行账户</span></div>" +
+      "<div class='sec'>报关抵扣明细</div>" +
+      "<div class='gridwrap' style='max-height:200px'>" +
+      "<table><thead><tr><th>来源流水号</th><th>运单号</th><th>来源抵扣金额</th>" +
+      "<th>关联应收报关费</th><th>本次核销</th><th>转客户余额</th><th>明细状态</th></tr></thead>" +
+      "<tbody>" + linesHtml + "</tbody></table></div>" +
+      "<div class='sec'>抵扣金额拆分</div><div class='kv'>" +
+      "<b>流水抵扣合计</b><span>" + money(p.amount) + " " + p.cur + "</span>" +
+      "<b>本次核销报关费</b><span>" + money(p.writeOffTotal) + " " + p.cur + "</span>" +
+      "<b>自动转客户余额</b><span>" + money(p.balanceTotal) + " " + p.cur +
+        "　（合计 − 核销 = 余额，不可手工改）</span></div>" +
+      "<div class='sec'>影响预览</div>" +
+      "<div class='impact'>" +
+      "<div class='card'><h4>报关行应付（正数）</h4>对象：" + p.matchBroker + "<br/>金额：" + money(p.amount) + " " + p.cur + "</div>" +
+      "<div class='card'><h4>付款侧报关直付支出</h4>关联付款流水：" + p.id + "<br/>金额：" + money(p.amount) + " " + p.cur + "</div>" +
+      "<div class='card'><h4>收款管理 · 报关抵扣支出</h4>交割方式：<b>非现金</b><br/>销账明细：" +
+        (p.writeOffCnt || (p.lines || []).filter(function (l) { return l.writeOffAmt > 0; }).length) + " 条" +
+        (p.recvVoucher ? "<br/>凭证号：" + p.recvVoucher : "<br/>提交确认后生成") + "</div>" +
+      "<div class='card" + (p.balanceTotal > 0 ? " hi" : "") + "'><h4>客户余额</h4>对象：" + p.customer +
+        "<br/>自动转入：" + money(p.balanceTotal) + " " + p.cur +
+        "<br/><small>超出应收部分不进销账明细</small></div>" +
+      "</div>" +
+      (p.deductSt === "已完成" ? (
+        "<div class='sec'>关联业务结果</div><div class='kv'>" +
+        "<b>收款支出凭证</b><span>" + (p.recvVoucher || "—") + " · 非现金</span>" +
+        "<b>销账明细</b><span>" + p.writeOffCnt + " 条应收报关费核销</span>" +
+        "<b>客户余额变动</b><span>" + money(p.balanceTotal) + "</span></div>"
+      ) : "") +
+      "<div class='sec'>操作日志</div><ul class='log-list'>" +
+      "<li><span class='t'>" + p.created + "</span><span class='a'>导入合并</span><span>批次 " + p.batch +
+        " · 合并键 客户+报关行+水单付款日期 · " + st.total + " 条明细</span></li>" +
+      "<li><span class='t'>" + p.created + "</span><span class='a'>匹配</span><span>「" + p.rawBroker +
+        "」→「" + p.matchBroker + "」（主体）</span></li>" +
+      (p.abnormal ? "<li><span class='t'>—</span><span class='a'>异常</span><span>" + p.err + "</span></li>" : "") +
+      (p.deductSt === "已完成" ? "<li><span class='t'>" + p.claim +
+        "</span><span class='a'>提交确认</span><span>生成应付/支出/收款支出凭证 " + p.recvVoucher +
+        " 及 " + p.writeOffCnt + " 条销账明细</span></li>" : "") +
+      (p.deductSt === "已撤销" ? "<li><span class='t'>" + (p.revokeAt || "—") +
+        "</span><span class='a'>撤销</span><span>" + (p.revokeBy || "财务") + " · " + (p.revokeReason || "") +
+        " · 已逆向销账明细 / 收款支出凭证 / 客户余额 / 付款侧抵扣</span></li>" : "") +
+      "</ul>";
+
+    $("btnDetailRematch").style.display = (p.deductSt === "处理中" && p.abnormal) ? "" : "none";
+    $("btnDetailConfirm").style.display = p.deductSt === "处理中" ? "" : "none";
+    $("btnDetailConfirm").disabled = !canSubmit(p);
+    $("btnDetailRevoke").style.display = p.deductSt === "已完成" ? "" : "none";
+    openMask("detailMask");
+  }
+
+  function openLink(p, idx) {
+    linkTarget = p;
+    linkLineIdx = idx;
+    var line = p.lines[idx];
+    $("linkCust").value = p.customer;
+    $("linkCur").value = p.cur;
+    $("linkAmt").value = line.srcAmt;
+    $("linkBal").value = "0.00";
+    $("linkNote").value = "";
+    updateLinkBal();
+    openMask("linkMask");
+  }
+  function updateLinkBal() {
+    if (!linkTarget || linkLineIdx < 0) return;
+    var src = Number(linkTarget.lines[linkLineIdx].srcAmt) || 0;
+    var wo = Number($("linkAmt").value) || 0;
+    var rem = 0;
+    try {
+      rem = Number(($("linkAr").value || "").split("|")[1]) || 0;
+    } catch (e) { rem = 0; }
+    if (wo > rem) wo = rem;
+    if (wo > src) wo = src;
+    $("linkAmt").value = wo;
+    $("linkBal").value = money(Math.max(0, src - wo));
+  }
+
+  function doConfirm(p) {
+    if (!canSubmit(p)) {
+      toast(p.abnormal ? ("存在异常：" + (p.err || "请先处理")) : "请先关联全部明细的应收报关费");
+      return;
+    }
+    p.deductSt = "已完成";
+    p.st = "已核销";
+    p.stKey = "done";
+    p.written = p.writeOffTotal;
+    p.open = 0;
+    p.claim = "2026-12-03 16:30:00";
+    p.recvVoucher = "SK-BG-" + p.id.slice(-8);
+    p.writeOffCnt = (p.lines || []).filter(function (l) { return l.writeOffAmt > 0; }).length;
+    p.remark = "已同步收款报关抵扣支出（非现金）";
+    p.balanceUsed = false;
+    p.periodLocked = false;
+    p.revokeAt = ""; p.revokeBy = ""; p.revokeReason = "";
+    selectPay(p.id);
+    renderDetail(p);
+    toast("提交确认成功：已生成收款支出凭证 " + p.recvVoucher + " 及 " + p.writeOffCnt + " 条销账明细" +
+      (p.balanceTotal > 0 ? "；超额 " + money(p.balanceTotal) + " 已转客户余额" : ""));
+  }
+
+  function openRevoke(p) {
+    var block = revokeBlockReason(p);
+    var impact =
+      "<div class='impact' style='margin-bottom:10px'>" +
+      "<div class='card danger'><h4>① 销账明细</h4>冲回 " + (p.writeOffCnt || 0) + " 条应收报关费核销</div>" +
+      "<div class='card danger'><h4>② 收款管理支出</h4>撤销凭证 " + (p.recvVoucher || "—") + "（非现金）</div>" +
+      "<div class='card danger'><h4>③ 客户余额</h4>冲回转入 " + money(p.balanceTotal) + " " + p.cur + "</div>" +
+      "<div class='card danger'><h4>④ 付款侧结果</h4>抵扣状态 → 已撤销（原流水保留）</div>" +
+      "</div>";
+    var head =
+      "<div class='kv' style='margin-bottom:10px'>" +
+      "<b>付款凭证号</b><span>" + p.id + "</span>" +
+      "<b>客户 / 报关行</b><span>" + p.customer + " / " + p.matchBroker + "</span>" +
+      "<b>水单付款日期</b><span>" + p.payAt.slice(0, 10) + "</span>" +
+      "<b>抵扣金额</b><span class='neg'>" + money(p.amount) + " " + p.cur + "</span>" +
+      "<b>收款支出凭证</b><span>" + (p.recvVoucher || "—") + "</span>" +
+      "<b>销账明细</b><span>" + (p.writeOffCnt || 0) + " 条</span>" +
+      "<b>转客户余额</b><span>" + money(p.balanceTotal) + "</span></div>";
+    if (block) {
+      $("revokeBody").innerHTML = head +
+        "<div class='revoke-block'><b>不可撤销：</b>" + block + "</div>" +
+        "<p style='color:#8c8c8c;margin:0'>需要更正时，请先解除阻塞项，或重新导入/重新发起新的报关抵扣；不允许恢复原记录。</p>";
+      $("btnDoRevoke").style.display = "none";
+      openMask("revokeMask");
+      return;
+    }
+    $("btnDoRevoke").style.display = "";
+    $("revokeBody").innerHTML = head + impact +
+      "<ol class='revoke-steps'>" +
+      "<li>校验：销账无后续占用、余额未再使用、凭证未关账</li>" +
+      "<li>逆向：销账明细 → 收款支出凭证 → 客户余额 → 付款侧抵扣结果</li>" +
+      "<li>落库：原流水保留为「已撤销」，写撤销原因/人/时间；不可直接恢复</li>" +
+      "</ol>" +
+      "<div class='form-row'><label>撤销原因 *</label>" +
+      "<select id='revokeReason'><option value=''>请选择</option>" +
+      "<option>录入错误</option><option>客户/报关行匹配错误</option><option>金额错误</option>" +
+      "<option>其他</option></select></div>" +
+      "<div class='form-row' style='margin-top:8px'><label>补充说明</label>" +
+      "<textarea id='revokeNote' placeholder='选择「其他」时必填；可说明更正计划'></textarea></div>";
+    openMask("revokeMask");
+  }
+
+  function buildImportDemo() {
+    IMPORT_ROWS = [
+      { sn: 1, src: "SRC-1202-001", result: "成功", date: "2026-12-02", raw: "上海联检报关有限公司", match: "上海联检报关有限公司", cust: "海拓(C-8801)", wb: "FBA15MTB479C", cur: "CNY", amt: 3200, bg: "BG20261202018", biz: "TX260202018", err: "", conflict: false },
+      { sn: 2, src: "SRC-1202-006", result: "成功", date: "2026-12-02", raw: "上海联检报关有限公司", match: "上海联检报关有限公司", cust: "海拓(C-8801)", wb: "FBA15NQP882A", cur: "CNY", amt: 1800, bg: "BG20261202025", biz: "TX260202025", err: "", conflict: false },
+      { sn: 3, src: "SRC-1202-002", result: "成功", date: "2026-12-02", raw: "浩登来", match: "苏州浩登来报关行", cust: "优拓(C-8803)", wb: "FBA15KKL103D", cur: "CNY", amt: 3000, bg: "BG20261202019", biz: "TX260202019", err: "", conflict: false },
+      { sn: 4, src: "SRC-1202-011", result: "失败", date: "2026-12-02", raw: "宁波海通报关行", match: "宁波海通报关行", cust: "客户 A(TX02412)", wb: "FBA15ZZZ001", cur: "CNY", amt: 1200, bg: "BG20261202040", biz: "TX260202040", err: "对应报关费已被收款核销；勾选表示确认水单正确，确定后向收款凭证 NO26101351308808 追加【报关抵扣冲突】备注（本行不入账）", conflict: true, recvId: "NO26101351308808", conflictAction: "append" },
+      { sn: 5, src: "SRC-1202-012", result: "失败", date: "2026-12-02", raw: "宁波海通报关行", match: "宁波海通报关行", cust: "客户 A(TX02412)", wb: "FBA15ZZZ002", cur: "CNY", amt: 800, bg: "BG20261202041", biz: "TX260202041", err: "对应报关费已被收款核销；勾选表示确认水单正确，确定后向收款凭证 NO26101351308808 追加【报关抵扣冲突】备注（本行不入账）", conflict: true, recvId: "NO26101351308808", conflictAction: "append" },
+      { sn: 6, src: "SRC-1202-011", result: "失败", date: "2026-12-02", raw: "宁波海通报关行", match: "宁波海通报关行", cust: "客户 A(TX02412)", wb: "FBA15ZZZ001", cur: "CNY", amt: 1200, bg: "BG20261202040", biz: "TX260202040", err: "对应报关费已被收款核销；同来源流水号已提醒，不重复追加备注（本行不入账）", conflict: true, recvId: "NO26101351308808", conflictAction: "skip" },
+      { sn: 7, src: "SRC-1202-009", result: "失败", date: "2026-12-02", raw: "某某报关行", match: "—", cust: "铭信(C-8804)", wb: "FBA15XX", cur: "CNY", amt: 420, bg: "BG20261202030", biz: "", err: "报关行未匹配；不可勾选，修正后重新上传", conflict: false },
+      { sn: 8, src: "SRC-1202-010", result: "失败", date: "2026-12-02", raw: "宁波海通报关行", match: "宁波海通报关行", cust: "合创(C-8805)", wb: "FBA15BAD", cur: "CNY", amt: 600, bg: "BG20261202031", biz: "", err: "客户单号错误；不可勾选，修正后重新上传", conflict: false }
+    ];
+    $("kpiBatch").textContent = "BAT20261202001";
+    $("kpiTotal").textContent = String(IMPORT_ROWS.length);
+    $("kpiOk").textContent = String(IMPORT_ROWS.filter(function (r) { return r.result === "成功"; }).length);
+    $("kpiFail").textContent = String(IMPORT_ROWS.filter(function (r) { return r.result === "失败"; }).length);
+    $("impKpi").style.display = "grid";
+    $("btnCommitBatch").disabled = false;
+    renderImport();
+  }
+
+  function importRowCheckable(r) {
+    return r.result === "成功" || !!r.conflict;
+  }
+  function renderImport() {
+    if (!IMPORT_ROWS.length) {
+      $("tbodyImport").innerHTML = "<tr><td colspan='11' style='text-align:center;color:#8c8c8c'>暂无数据</td></tr>";
+      return;
+    }
+    $("tbodyImport").innerHTML = IMPORT_ROWS.map(function (r) {
+      var ok = r.result === "成功";
+      var canCk = importRowCheckable(r);
+      var resultLabel = ok ? "成功" : (r.conflict ? (r.conflictAction === "skip" ? "失败·已提醒" : "失败·冲突提醒") : "失败");
+      var ck = canCk
+        ? "<input type='checkbox' class='imp-ck' " + (ok || (r.conflict && r.conflictAction === "append") ? "checked" : "") +
+          " data-sn='" + r.sn + "' data-kind='" + (ok ? "ok" : "conflict") + "' title='" +
+          (ok ? "写入付款流水" : "勾选=确认水单正确，确定后追加冲突备注（不入账）") + "' />"
+        : "<input type='checkbox' disabled title='普通失败行不可勾选，修正后重新上传' />";
+      return "<tr" + (r.conflict ? " style='background:#fff1f0'" : (!ok ? " style='opacity:.78'" : "")) + ">" +
+        "<td>" + ck + "</td>" +
+        "<td>" + r.sn + "</td>" +
+        "<td class='" + (ok ? "imp-ok" : "imp-fail") + "'>" + resultLabel + "</td>" +
+        "<td>" + r.src + "</td>" +
+        "<td>" + r.date + "</td>" +
+        "<td>" + r.match + "</td>" +
+        "<td>" + r.cust + "</td>" +
+        "<td>" + (r.wb || "—") + "</td>" +
+        "<td style='color:#8c8c8c'>CNY</td>" +
+        "<td>" + money(r.amt) + "</td>" +
+        "<td style='color:#a8071a'>" + (r.err || "—") + "</td></tr>";
+    }).join("");
+  }
+
+  $("body").addEventListener("click", function (e) {
+    var detailBtn = e.target.closest(".act-detail");
+    var tr = e.target.closest("tr[data-id]");
+    if (!tr && !detailBtn) return;
+    var id = detailBtn ? detailBtn.getAttribute("data-id") : tr.getAttribute("data-id");
+    if (!id) return;
+    selectPay(id);
+    if (detailBtn || (e.target.closest("a.act-detail"))) {
+      var p = PAYS.find(function (x) { return x.id === id; });
+      if (p && p.biz === "deduct") renderDetail(p);
+    }
+  });
+
+  $("btnToolbarRevoke").addEventListener("click", function () {
+    var p = getSelected();
+    if (!p || p.biz !== "deduct") {
+      toast("请先勾选/点选一条报关抵扣付款记录（可点凭证号打开详情）");
+      return;
+    }
+    var block = revokeBlockReason(p);
+    if (block && p.deductSt !== "已完成") { toast(block); return; }
+    openRevoke(p);
+  });
+
+  document.addEventListener("click", function (e) {
+    var linkBtn = e.target.closest(".act-link");
+    if (!linkBtn) return;
+    var p = getSelected();
+    if (!p) return;
+    openLink(p, +linkBtn.getAttribute("data-i"));
+  });
+
+  $("stTabs").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-st]");
+    if (!btn) return;
+    tabSt = btn.getAttribute("data-st");
+    $("stTabs").querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b === btn); });
+    renderBody();
+  });
+
+  $("leftTabs").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-pane]");
+    if (!btn) return;
+    switchLeftPane(btn.getAttribute("data-pane"));
+  });
+
+  $("btnSearch").addEventListener("click", function () { renderBody(); toast("已按条件查询"); });
+  $("btnReset").addEventListener("click", function () {
+    $("fDeductSt").value = "all";
+    $("fBatch").value = ""; $("fSp").value = ""; $("fVoucher").value = "";
+    renderBody(); toast("已重置条件");
+  });
+  $("btnMore").addEventListener("click", function () { toast("更多筛选"); });
+  $("btnImport").addEventListener("click", function () {
+    IMPORT_ROWS = [];
+    $("uploadFn").textContent = "未选择文件";
+    $("impKpi").style.display = "none";
+    $("btnCommitBatch").disabled = true;
+    renderImport();
+    openMask("importMask");
+  });
+  $("uploadZone").addEventListener("click", function () {
+    $("uploadFn").textContent = "报关直付-20261202.xlsx";
+    buildImportDemo();
+    toast("已解析：成功行可写入；冲突失败行勾选确认后仅追加收款备注；普通失败不可勾选");
+  });
+  $("btnTpl").addEventListener("click", function () { toast("已下载模板（币别固定 CNY，无需导入币种列）"); });
+  $("btnPrecheck").addEventListener("click", function () {
+    if ($("uploadFn").textContent.indexOf("未选择") >= 0) {
+      $("uploadFn").textContent = "报关直付-20261202.xlsx";
+      buildImportDemo();
+    } else {
+      renderImport();
+    }
+    toast("已刷新导入结果");
+  });
+  $("btnCommitBatch").addEventListener("click", function () {
+    var checkedSn = {};
+    document.querySelectorAll(".imp-ck:checked").forEach(function (ck) {
+      checkedSn[ck.getAttribute("data-sn")] = true;
+    });
+    var okRows = IMPORT_ROWS.filter(function (r) { return r.result === "成功" && checkedSn[String(r.sn)]; });
+    var conflictRows = IMPORT_ROWS.filter(function (r) {
+      return r.conflict && checkedSn[String(r.sn)] && r.conflictAction === "append";
+    });
+    var skipChecked = IMPORT_ROWS.filter(function (r) {
+      return r.conflict && checkedSn[String(r.sn)] && r.conflictAction === "skip";
+    }).length;
+    var normalFail = IMPORT_ROWS.filter(function (r) { return r.result === "失败" && !r.conflict; }).length;
+    if (!okRows.length && !conflictRows.length) {
+      toast("请勾选成功行写入，或勾选「失败·冲突提醒」行确认水单并追加收款备注");
+      return;
+    }
+    try {
+      var payload = {
+        at: new Date().toISOString(),
+        appends: conflictRows.map(function (r) {
+          return {
+            recvId: r.recvId,
+            src: r.src,
+            wb: r.wb || "—",
+            amt: r.amt,
+            text: "【报关抵扣冲突】来源流水号：" + r.src + "；客户单号：" + (r.wb || "—") + "；抵扣金额：" + money(r.amt)
+          };
+        })
+      };
+      localStorage.setItem("bgDeductConflictAppends", JSON.stringify(payload));
+    } catch (e) { /* ignore */ }
+    var msg = "已确认：成功 " + okRows.length + " 行按合并键（客户＋报关行＋水单付款日期）写入付款流水（币别 CNY）";
+    if (conflictRows.length) {
+      msg += "；冲突 " + conflictRows.length + " 行已确认水单，不入账，已向原收款流水追加【报关抵扣冲突】备注并标红";
+    }
+    if (skipChecked) msg += "；" + skipChecked + " 段同来源流水号不重复追加";
+    if (normalFail) msg += "；普通失败 " + normalFail + " 行未勾选未入账，请修正后重传";
+    toast(msg);
+    closeMask("importMask");
+    renderBody(); selectPay("2012000221");
+  });
+  $("impCkAll").addEventListener("change", function () {
+    var on = $("impCkAll").checked;
+    document.querySelectorAll(".imp-ck").forEach(function (ck) { ck.checked = on; });
+  });
+
+  $("btnDetailRematch").addEventListener("click", function () {
+    var p = getSelected();
+    if (p && p.abnormal) {
+      p.abnormal = false; p.err = "";
+      p.matchBroker = "苏州浩登来报关行"; p.name = p.matchBroker; p.code = "BGHDL";
+      if (p.lines && p.lines[0]) p.lines[0].lineSt = "待关联应收";
+      renderDetail(p); renderBody(); renderDeductRows(p);
+      toast("重新匹配完成");
+    }
+  });
+  $("btnDetailConfirm").addEventListener("click", function () {
+    var p = getSelected(); if (!p) return;
+    doConfirm(p);
+  });
+  $("btnDetailRevoke").addEventListener("click", function () {
+    var p = getSelected();
+    if (!p) return;
+    openRevoke(p);
+  });
+  $("btnDoRevoke").addEventListener("click", function () {
+    var p = getSelected(); if (!p) return;
+    var block = revokeBlockReason(p);
+    if (block) { toast(block); return; }
+    var reason = ($("revokeReason") && $("revokeReason").value) || "";
+    var note = ($("revokeNote") && $("revokeNote").value) || "";
+    if (!reason) { toast("请选择撤销原因"); return; }
+    if (reason === "其他" && !note.trim()) { toast("选择「其他」时必须填写补充说明"); return; }
+    p.deductSt = "已撤销";
+    p.st = "作废"; p.stKey = "void";
+    p.written = 0; p.open = 0;
+    p.revokeAt = nowStr();
+    p.revokeBy = "财务·当前用户";
+    p.revokeReason = reason + (note ? " · " + note : "");
+    p.remark = "已撤销 · " + p.revokeReason;
+    (p.lines || []).forEach(function (l) {
+      l.writeOffAmt = 0;
+      l.balanceAmt = 0;
+      if (l.lineSt === "已关联") l.lineSt = "已冲回";
+    });
+    p.writeOffTotal = 0;
+    p.balanceTotal = 0;
+    p.writeOffCnt = 0;
+    closeMask("revokeMask");
+    closeMask("detailMask");
+    selectPay(p.id);
+    renderDetail(p);
+    toast("撤销成功：已逆向销账明细、收款支出凭证、客户余额与付款侧抵扣；原流水保留为已撤销");
+  });
+
+  $("linkAr").addEventListener("change", updateLinkBal);
+  $("linkAmt").addEventListener("input", updateLinkBal);
+  $("btnSaveLink").addEventListener("click", function () {
+    if (!linkTarget || linkLineIdx < 0) return;
+    var line = linkTarget.lines[linkLineIdx];
+    var ar = ($("linkAr").value || "").split("|")[0];
+    var rem = Number(($("linkAr").value || "").split("|")[1]) || 0;
+    var wo = Number($("linkAmt").value) || 0;
+    if (!ar) { toast("请选择应收报关费"); return; }
+    if (wo <= 0) { toast("本次核销金额须大于 0"); return; }
+    if (wo > rem) { toast("不能大于剩余可核销金额"); return; }
+    if (wo > line.srcAmt) { toast("不能大于来源抵扣金额"); return; }
+    line.arFee = ar;
+    line.writeOffAmt = wo;
+    line.balanceAmt = Math.max(0, line.srcAmt - wo);
+    line.lineSt = "已关联";
+    if (!line.wb) line.wb = "";
+    recalcTotals(linkTarget);
+    closeMask("linkMask");
+    selectPay(linkTarget.id);
+    renderDetail(linkTarget);
+    toast("已关联应收；转客户余额 " + money(line.balanceAmt));
+  });
+
+  renderHead();
+  renderBody();
+  renderRight();
+  selectPay("2012000221");
+})();
+</script>
+</body>
+</html>
