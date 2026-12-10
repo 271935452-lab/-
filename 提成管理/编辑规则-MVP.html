@@ -122,6 +122,23 @@
       font-family: inherit;
     }
     .field input, .field select { height: 36px; }
+    .field label.hit-addon {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 8px 0 0;
+      width: auto;
+      color: var(--text);
+      font-size: 14px;
+    }
+    .hit-addon input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      padding: 0;
+      margin: 0;
+      flex: none;
+    }
+    .field input:disabled { background: #f3f4f6; color: #9ca3af; }
     .field textarea { min-height: 72px; padding: 8px 10px; resize: vertical; }
     .hint { font-size: 12px; color: var(--sub); margin-top: 6px; line-height: 1.5; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -140,6 +157,16 @@
       background: #fff;
     }
     .chip.on { border-color: var(--primary); background: #eff6ff; color: var(--primary); font-weight: 600; }
+    .chips.box.is-off { background: #f3f4f6; }
+    .chips.box.is-off .chip {
+      pointer-events: none;
+      opacity: 0.45;
+      cursor: default;
+      background: #fff;
+      color: #9ca3af;
+      border-color: var(--line);
+      font-weight: 400;
+    }
     .mark4 {
       display: inline-flex;
       align-items: center;
@@ -491,11 +518,11 @@
       <div class="form-grid">
         <div class="field">
           <label>规则名称 <span class="req">*</span></label>
-          <input type="text" value="直客业务员毛利阶梯" />
+          <input type="text" id="ruleName" value="直客业务员毛利阶梯" />
         </div>
         <div class="field">
           <label>规则编码 <span class="req">*</span></label>
-          <input type="text" value="规则_直客业务员_毛利阶梯" readonly />
+          <input type="text" id="ruleCode" value="规则_直客业务员_毛利阶梯" readonly />
           <div class="hint">编码创建后不可改；复制规则将生成新编码。</div>
         </div>
         <div class="field">
@@ -504,6 +531,11 @@
             <option>直客-总部-2026版（规则包_直客_总部_2026）</option>
             <option>— 不归属规则包</option>
           </select>
+          <label class="hit-addon">
+            <input type="checkbox" id="hitMode" />
+            附加 <span class="mark4" data-v40="rule-addon" title="4">4</span>
+          </label>
+          <div class="hint" id="hitModeHint">不勾按规则包：包是相加就相加，包是互斥就互斥。</div>
         </div>
         <div class="field">
           <label>状态</label>
@@ -525,7 +557,7 @@
         </div>
         <div class="field field-full">
           <label>规则说明</label>
-          <textarea placeholder="对内说明，可选">按业务毛利分档计提；与互斥组 互斥组_直客_A 内其他规则二选一命中。</textarea>
+          <textarea placeholder="对内说明，可选">按业务毛利分档计提。</textarea>
         </div>
       </div>
     </div>
@@ -534,14 +566,14 @@
       <div class="sec-title sub">指定客户</div>
       <div class="form-grid">
         <div class="field field-full">
-          <label>指定客户（可多选）</label>
-          <div class="chips box">
+          <label>指定客户（可多选）<span class="req" id="customerReq" hidden> *</span></label>
+          <div class="chips box" id="customerChips">
             <span class="chip on">宁波远航国际物流有限公司</span>
             <span class="chip">上海海联供应链有限公司</span>
             <span class="chip">深圳跨境电商客户A</span>
             <span class="chip">华东大客户B</span>
           </div>
-          <div class="hint">按客户维度命中：勾选为指定客户列表；<strong>默认按客户名称精确匹配</strong>，仅对已勾选客户生效。可选范围来自<strong>客户表</strong>中<strong>已开户</strong>的客户（未开户不出现在多选列表）。更复杂的客户范围策略由产品/引擎约定（本页<strong>不提供</strong>客户在条件表达式中的快捷插入，避免与上方列表重复）。</div>
+          <div class="hint">只对勾选的已开户客户生效。</div>
         </div>
         <div class="field field-full">
           <label>客户命中说明</label>
@@ -559,7 +591,7 @@
             <span class="chip on">客服提成</span>
             <span class="chip on">表外导入</span>
           </div>
-          <div class="hint">MVP 仅两种提成扣类型（与业务「三、提成扣说明」一致）：勾选即参与扣减，不勾选则该项按 0 处理。</div>
+          <div class="hint">勾了才扣，没勾按 0。</div>
         </div>
         <div class="field">
           <label>是否启用提成扣 <span class="req">*</span></label>
@@ -571,36 +603,51 @@
         <div class="field field-full">
           <label>提成扣计算说明</label>
           <textarea>应发提成 = 应计提成 - 客服提成扣减金额 - 财务导入提成扣金额；客服提成当前按“直接扣提成”口径处理。</textarea>
-          <div class="hint">口径约定：总开关关闭时不扣任何类型；总开关开启时按「提成扣类型」勾选项执行扣减。</div>
+          <div class="hint">总开关关掉就不扣。</div>
         </div>
       </div>
     </div>
 
     <div id="sec-product" class="card">
       <div class="sec-title sub">销售产品与结算参数</div>
-      <div class="hint" style="margin-bottom:12px;padding:8px 10px;background:#f0fdf4;border-radius:8px;border:1px solid #bbf7d0;color:#166534;font-size:12px;line-height:1.55;">
-        <strong>同行业务员：</strong>「销售产品」即<strong>运单底表</strong>维度命中条件；包级为「同角色相加」且同一员工命中多条规则时，按产品交集分别命中并<strong>相加</strong>计提（《07 产品回复》P7）。
-      </div>
       <div class="form-grid">
         <div class="field field-full">
-          <label>提成类型 <span class="req">*</span>（可多选）<span class="mark4" title="4">4</span></label>
+          <label>命中维度</label>
+          <select id="matchDim">
+            <option value="type">提成类型</option>
+            <option value="product" selected>销售产品</option>
+          </select>
+          <div class="hint" id="matchDimHint">一条规则只按其中一种命中。</div>
+        </div>
+        <div class="field field-full" id="typeField">
+          <label>提成类型 <span class="req" id="typeReq">*</span>（可多选）</label>
           <div class="chips box" id="commissionTypeChips">
             <span class="chip on">直客</span>
             <span class="chip">同行</span>
             <span class="chip on">私卡</span>
           </div>
-          <div class="hint">与销售产品一样可多选，至少勾选一项。运单提成类型落在已勾选集合内即通过该维度。枚举为直客、同行、私卡。</div>
+          <div class="hint" id="typeHint">至少勾选一项。</div>
         </div>
-        <div class="field field-full">
-          <label>销售产品（规则匹配）<span class="req">*</span>（可多选）</label>
-          <div class="chips box">
+        <div class="field field-full" id="productField">
+          <label>销售产品（规则匹配）<span class="req" id="productReq">*</span>（可多选）</label>
+          <div class="chips box" id="salesProductChips">
             <span class="chip on">海派特价</span>
             <span class="chip on">主营产品</span>
             <span class="chip">空运出口</span>
             <span class="chip">海运整柜</span>
             <span class="chip">跨境电商专线</span>
           </div>
-          <div class="hint">多选列表来自<strong>销售产品主数据</strong>，仅<strong>已启用</strong>状态的产品可勾选（停用项不展示或灰显以实现为准）。</div>
+          <div class="hint" id="productHint">只显示已启用的产品。</div>
+        </div>
+        <div class="field field-full">
+          <label>产品组 <span class="mark4" data-v40="rulelist-type" title="4">4</span>（可多选）</label>
+          <div class="chips box" id="productGroupChips">
+            <span class="chip on">华东海运组</span>
+            <span class="chip on">整柜组</span>
+            <span class="chip">华南空运组</span>
+            <span class="chip">美西专线组</span>
+          </div>
+          <div class="hint">一条规则可以勾多个产品组。</div>
         </div>
         <div class="field">
           <label>基本提成点（%）</label>
@@ -621,7 +668,7 @@
     </div>
 
     <div id="sec-match" class="card">
-      <div class="sec-title sub">适用角色与匹配控制（分公司 + 小组 + 提成角色 + 入职时间 + 员工状态 + 员工工号）</div>
+      <div class="sec-title sub">适用角色与匹配</div>
       <div class="form-grid">
         <div class="field">
           <label>分公司 <span class="req">*</span></label>
@@ -648,7 +695,7 @@
             <span class="chip">直客客服</span>
             <span class="chip">同行业务员</span>
           </div>
-          <div class="hint">点击切换选中；保存时至少选一个。选项来自<strong>系统字典·提成角色</strong>，与<strong>人员映射表</strong>使用的提成角色枚举<strong>同源</strong>（编码/名称一致）。</div>
+          <div class="hint">至少选一个。</div>
         </div>
         <div class="field">
           <label>服务场景（service_mode）</label>
@@ -660,8 +707,8 @@
         </div>
         <div class="field">
           <label>匹配优先级</label>
-          <input type="number" value="100" min="0" />
-          <div class="hint">同互斥组内数值大者优先。<strong>方案 B（不拆包）</strong>：为个别人<strong>新增一条规则</strong>，单独配置<strong>提成点 + 累计提成点/上限</strong>；在该条<strong>条件表达式</strong>中填写 <span class="mono" style="font-size:11px">#{员工工号} in [...]</span> <strong>工号白名单</strong>（与人员映射表一致）。引擎判断：<strong>当前员工工号在名单内</strong>则命中本条（走累计）；<strong>不在名单</strong>则命中<strong>另一条大众规则</strong>（不累计）。本条匹配优先级须<strong>高于</strong>大众规则（如 310 vs 100）。</div>
+          <input type="number" id="matchPriority" value="100" min="0" />
+          <div class="hint" id="priorityHint">同一组里，数字大的先命中。</div>
         </div>
         <div class="field">
           <label>入职时间起（命中）</label>
@@ -670,7 +717,7 @@
         <div class="field">
           <label>入职时间止（命中）</label>
           <input type="date" value="" />
-          <div class="hint">为空表示无上限；命中按员工入职日期落在区间内判断。</div>
+          <div class="hint">为空表示无上限。</div>
         </div>
         <div class="field">
           <label>员工状态（命中）</label>
@@ -679,14 +726,13 @@
             <option>试用</option>
             <option>转正</option>
           </select>
-          <div class="hint">苏州主管提成可按“试用/转正”区分命中规则。</div>
         </div>
 
       </div>
     </div>
 
     <div id="sec-expression" class="card">
-      <div class="sec-title">命中条件（规则包锁定后：分公司 + 小组 + 提成角色 + 入职时间 + 员工状态 + 员工工号 + 组员实发提成 / 组员平均票数（表达式）等；<strong>销售产品 / 指定客户见上方结构化配置</strong>）</div>
+      <div class="sec-title">命中条件</div>
       <div class="form-grid">
         <div class="field field-full">
           <label>表达式与计算公式编辑器</label>
@@ -703,8 +749,8 @@
                   <div class="token" data-insert="#{员工工号}">员工工号</div>
                   <div class="token" data-insert="#{组员实发提成}">组员实发提成</div>
                   <div class="token" data-insert="#{组员平均票数}">组员平均票数</div>
-                  <div class="token" data-insert="#{当月收货计费重}">当月收货计费重 <span class="mark4" title="4">4</span></div>
-                  <div class="token" data-insert="#{组员当月收货计费重（不含主管本人）}">组员当月收货计费重（不含主管本人） <span class="mark4" title="4">4</span></div>
+                  <div class="token" data-insert="#{当月收货计费重}">当月收货计费重 <span class="mark4" data-v40="rule-weight" title="4">4</span></div>
+                  <div class="token" data-insert="#{组员当月收货计费重（不含主管本人）}">组员当月收货计费重（不含主管本人） <span class="mark4" data-v40="rule-team" title="4">4</span></div>
                 </div>
                 <div class="op-grid">
                   <div class="op-btn" data-insert=" && ">&amp;&amp;</div>
@@ -756,18 +802,12 @@
                   <div class="op-btn calc-op" data-insert="%">%</div>
                 </div>
               </div>
-              <textarea id="calcExprEditor" class="mono" placeholder="#{应发提成}*#{绩效系数}-#{客服提成扣}-#{表外成本扣}（应发提成=引擎按基数方案+阶梯/固定比例+基本提成点等先算；绩效 108%→1.08）"></textarea>
+              <textarea id="calcExprEditor" class="mono" placeholder="#{应发提成}*#{绩效系数}-#{客服提成扣}-#{表外成本扣}"></textarea>
               <div class="mini-actions">
                 <button id="btnCalcUndo" type="button" class="btn-mini">撤销一步</button>
                 <button id="btnCalcClear" type="button" class="btn-mini">清空</button>
               </div>
             </div>
-          </div>
-          <div class="hint">门槛与额外命中条件写入「条件表达式（系统）」；<strong>销售产品、指定客户不在此插入 token</strong>，请以页面上方「销售产品与结算参数」「指定客户」结构化配置为准。白名单类命中建议使用<strong>人员映射表中的员工工号</strong>（与 <span class="mono" style="font-size:11px">#{员工工号}</span> 一致），并在结果明细可回显。<strong>组维度门槛</strong>可使用 <span class="mono" style="font-size:11px">#{组员实发提成}</span>、<span class="mono" style="font-size:11px">#{组员平均票数}</span>（与比较运算符组合，如 <span class="mono" style="font-size:11px">&gt;=</span> 阈值）；<strong>「组员」范围、账期切片、是否含当前员工本人、实发是否取已归档批次</strong>等聚合口径以<strong>引擎字典 / 试算步骤说明</strong>为准，保存前须通过占位符校验。<strong>「计算公式」工具条（MVP 暂行）</strong>仅提供：<span class="mono" style="font-size:11px">#{应发提成}</span>、<span class="mono" style="font-size:11px">#{客服提成扣}</span>、<span class="mono" style="font-size:11px">#{表外成本扣}</span>、<span class="mono" style="font-size:11px">#{绩效系数}</span>；<strong>组员实发提成、组员平均票数不参与「计算公式」四项</strong>，仅作命中条件。<strong>#{应发提成}</strong>由引擎在命中后按本页「基数方案 + 毛利阶梯/计费重/固定比例 + 基本提成点（及累计规则等）」<strong>先算出主应发</strong>，再代入公式做绩效折扣与提成扣类加减。<strong>毛利类上月结转、组员应收等其它组员口径、上月提成结转</strong>等不在「计算公式」工具条展开，由<strong>基数层公式</strong>或引擎步骤处理（与试算步骤对齐）。<strong>#{绩效系数}</strong>来自<strong>月度调整 → 导入绩效系数</strong>（员工 + 账期）：<strong>仅当本条「计算公式」显式写出</strong> <span class="mono" style="font-size:11px">#{绩效系数}</span> 时才做绩效折扣；<strong>未导入且公式未引用该占位符时，不做绩效折扣计算</strong>；若公式已引用但未导入，按<strong>引擎约定</strong>阻断试算或拦截保存。<strong>个税</strong>：<strong>不提供</strong>本页公式占位符；在<strong>应发提成（规则公式产出后的应发口径）</strong>之后由试算/发放引擎扣减，并入<strong>实发提成</strong>链路；MVP <strong>不自动算税</strong>（可导入/可空），与《提成试算表》「应发−个税→实发」一致。<strong>#{表外成本扣}</strong>与台账「提成扣」类表外导入同源；若引擎沿用旧字段名可与 <span class="mono" style="font-size:11px">#{表外导入扣}</span> 映射等价。</div>
-          <div class="hint" style="margin-top:10px;padding:10px 12px;background:#f0fdf4;border-radius:8px;border:1px solid #bbf7d0;color:#14532d;font-size:12px;line-height:1.6;">
-            <strong>同包「累计提成点」个别人（方案 B）：</strong>保留<strong>一条大众规则 A</strong>（结构化条件与大众一致，表达式<strong>不写</strong>工号白名单，优先级较低，累计规则选「不累计」）。<strong>新增规则 B</strong>：单独配置<strong>提成点 + 累计提成点与上限</strong>；销售产品、指定客户等与 A 对齐（在<strong>结构化区块</strong>维护）；在条件表达式中维护<strong>工号白名单</strong>，例如末尾追加
-            <span class="mono" style="font-size:11px;color:#14532d;">&amp;&amp; #{员工工号} in ['10001','10002']</span>
-            （真实工号以人员映射表为准）。<strong>匹配逻辑</strong>：<strong>工号在名单</strong>则命中 B（走累计）；<strong>不在名单</strong>则命中 A。B 的<strong>匹配优先级须高于 A</strong>；两条规则须在同一规则包、同一互斥编排上下文内配置，试算命中原因须能打印最终命中的规则编码。
           </div>
         </div>
       </div>
@@ -783,11 +823,9 @@
             <option>基数方案_同行毛利</option>
             <option>基数方案_净利润标准</option>
           </select>
-          <div class="hint">基数在「基数/公式维护」中配置；此处仅引用编码。</div>
           <div class="base-to-maintain">
             <a href="基数维护-公式构建器.html" class="base-to-maintain-link">编辑基数方案</a>
             <a href="基数方案列表-MVP.html" class="base-to-maintain-link" style="font-weight:500;">基数方案列表</a>
-            <span class="base-to-maintain-note">公式构建器与侧栏「3. 基数方案」入口一致；主档筛选与版本见列表页。正式版可按下拉所选方案编码深链；已归档版本建议只读或复制新版本后再改。</span>
           </div>
         </div>
       </div>
@@ -817,7 +855,6 @@
           </div>
         </div>
 
-        <p style="font-size:13px;color:var(--sub);margin:12px 0 8px;">阶梯明细（下界含、上界不含，与财务口径一致）</p>
         <div class="tier-wrap">
           <table class="tier-table">
             <thead>
@@ -858,13 +895,6 @@
       </div>
 
       <div id="calc-panel-weight" class="calc-panel" role="tabpanel">
-        <div class="preview-box" style="margin:0 0 0;">
-          <strong>计算口径说明</strong>
-          <div class="tier-inline-note" id="weightPreviewMain">基数 = 计费重对应的计费金额；单位只参与“如何计价”，不作为独立基数值。</div>
-          <div class="tier-inline-note" id="weightPreviewFormula">计费金额 = 数量 × 单价；数量可能是票数或KG，取决于命中的阶梯单位。</div>
-        </div>
-
-        <p style="font-size:13px;color:var(--sub);margin:12px 0 8px;">计费重阶梯（下界含、上界不含）</p>
         <div class="tier-wrap">
           <table class="tier-table">
             <thead>
@@ -907,7 +937,6 @@
             </tbody>
           </table>
         </div>
-        <div class="hint" style="margin-top:10px;">当计费重落入某一档后，系统读取该档“计费单位 + 单价”完成换算，再把结果作为基数参与提成公式。</div>
         <button type="button" class="btn" style="margin-top:10px;">+ 增加档位</button>
       </div>
 
@@ -916,23 +945,13 @@
           <div class="field">
             <label>固定比例（%）<span class="req">*</span></label>
             <input type="number" id="flatRatePct" value="3.5" min="0" max="100" step="0.01" />
-            <div class="hint">引擎落库可与展示口径换算（如 0.035）；此处按百分比录入便于业务核对。<strong>比例基数</strong>随本规则引用的「基数方案」在试算/归档时按账期汇总；回款门槛、封顶、金额精度等由规则引擎统一策略处理，不在本页签单独配置。</div>
+            <div class="hint">按百分比填写，例如 3.5 表示 3.5%。</div>
           </div>
         </div>
 
-        <div class="preview-box">
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
-            <strong>计算示意（非落库结果）</strong>
-            <button type="button" class="btn-mini" id="btnFlatPreview">刷新示意</button>
-          </div>
-          <div id="flatPreviewMain" class="preview-kv">—</div>
-          <div id="flatPreviewFormula" class="preview-kv"></div>
-        </div>
-        <div class="hint" style="margin-top:10px;">切换回「毛利阶梯」不会清空本页已填比例；保存时以当前激活页签对应的计算方式写入规则版本。</div>
       </div>
 
       <div id="calc-panel-piece" class="calc-panel" role="tabpanel">
-        <p class="hint" style="margin:8px 0 0;">分段函数（按表达式/多段折线）将在二期与规则引擎表达式能力对齐后开放；MVP 请使用「毛利阶梯」或「固定比例」。</p>
       </div>
     </div>
 
@@ -1058,6 +1077,7 @@
       updateFlatPreview();
       document.querySelectorAll(".chip").forEach(function (c) {
         c.addEventListener("click", function () {
+          if (c.closest(".chips.box.is-off")) return;
           c.classList.toggle("on");
         });
       });
@@ -1308,10 +1328,18 @@
     .sticky-bar { right: 360px; }
   }
 </style>
-<aside class="prd-side" aria-label="PRD 文档">
-  <span class="prd-chip">PRD · 提成规则包模块</span>
+<aside class="prd-side" aria-label="往期 PRD">
+  <span class="prd-chip">往期 PRD · 提成规则包模块</span>
   <h3>编辑规则页 PRD（MVP · 开发测试版）</h3>
   <p style="margin:0 0 10px;font-size:11px;color:#64748b;line-height:1.55;"><span class="prd-phase2-tag" title="二期">二期</span>标题前带角标的小节为与问题清单 16～22、《域名说明》第 23～24 条及《07_二期原型待产品确认问题-产品回复》等对齐的补充说明，实现范围以立项为准。</p>
+  <h4>从页面收进的说明</h4>
+  <ul>
+    <li><strong>适用角色与匹配</strong>：按分公司、小组、提成角色、入职时间、员工状态、员工工号命中。入职止为空表示无上限，按员工入职日期落在区间内判断。员工状态可按试用、转正区分，苏州主管提成用这个口径。</li>
+    <li><strong>命中条件</strong>：规则包锁定后，分公司、小组、提成角色、入职时间、员工状态、员工工号，以及组员实发提成、组员平均票数走表达式。销售产品和指定客户在上方勾选，不要写进表达式。个别人单独做一条规则时，优先级要比大众规则高。</li>
+    <li><strong>计算公式</strong>：应发提成由引擎按基数方案、阶梯或固定比例、基本提成点先算。绩效 108% 按 1.08 参与。本式只做绩效系数和提成扣的加减。</li>
+    <li><strong>基数方案</strong>：本页只引用编码，公式在基数维护里配。编辑基数、基数方案列表与侧栏「3. 基数方案」是同一入口。正式环境可按所选编码深链。已归档版本只读，要改就复制新版本。</li>
+    <li><strong>阶梯与固定比例</strong>：毛利阶梯、计费重阶梯都是下界含、上界不含，与财务口径一致。固定比例按百分比填写，3.5 表示 3.5%。切换页签不清空已填内容，保存时以当前页签的计算方式写入。分段函数二期再开。计算示意不落库。</li>
+  </ul>
   <h4>背景与目标</h4>
   <p>在单条规则上维护「命中条件、计提与扣减链、版本与生效期」，与试算/归档可对账；命中过程可解释，避免「页面上有字段但引擎不参与匹配」的灰区。</p>
   <h4><span class="prd-phase2-tag" title="二期">二期</span>命中总原则</h4>
@@ -1494,7 +1522,7 @@
     <li><strong>排除指定客户</strong>：运单客户为空 → 一般命中（空值不在排除名单中，除非产品定义为「空视为某类客户」）。</li>
   </ul>
   <h4>提成类型（可多选）</h4>
-  <p class="prd-note">与「销售产品」同区、同为规则层多选。枚举：<strong>直客、同行、私卡</strong>。一条规则可同时勾选多项；运单提成类型命中其中任一项即通过该维度。至少勾选一项。</p>
+  <p class="prd-note">与销售产品二选一，一条规则只按其中一种命中。枚举：<strong>直客、同行、私卡</strong>。选中提成类型时仍可多选，运单命中所勾任一项即通过；未勾不能保存。选中销售产品时，提成类型不参与命中。</p>
   <h4>销售产品（底表为空）</h4>
   <p class="prd-note"><strong>可选销售产品来源</strong>：多选列表来自<strong>销售产品主数据</strong>，仅<strong>已启用</strong>状态的销售产品可勾选；已停用产品不进入待选列表（历史规则引用已停用码的处置以实现策略为准，可提示整改）。</p>
   <ul>
@@ -1527,7 +1555,7 @@
   </ul>
   <h4>校验与保存</h4>
   <ul>
-    <li>必填：规则名称、规则编码、生效起始、销售产品至少一项、分公司、小组、适用提成角色至少一项、基数方案及当前计算页签下必填子项。</li>
+    <li>必填：规则名称、规则编码、生效起始、分公司、小组、适用提成角色至少一项、基数方案及当前计算页签下必填子项。提成类型与销售产品二选一，选中的一侧至少勾一项。</li>
     <li>组合：<strong>仅指定客户</strong>且客户列表为空 → 前端拦截保存。</li>
     <li>草稿可改；发布后新版本；与规则包锁定、只读字段关系以实现为准。</li>
   </ul>
@@ -1585,5 +1613,102 @@
     <li><span class="prd-chip phase2">二期</span> 分段函数、封顶与试算深度联动、更细冲突消解提示。</li>
   </ul>
 </aside>
+<script>
+  (function () {
+    var hitMode = document.getElementById("hitMode");
+    var priority = document.getElementById("matchPriority");
+    var priorityHint = document.getElementById("priorityHint");
+    var hint = document.getElementById("hitModeHint");
+    var customerReq = document.getElementById("customerReq");
+    if (!hitMode) return;
+
+    function syncHitMode() {
+      var addon = hitMode.checked;
+      if (priority) priority.disabled = addon;
+      if (priorityHint) priorityHint.textContent = addon ? "附加不跟互斥抢优先级。" : "同一组里，数字大的先命中。";
+      if (hint) {
+        hint.style.color = "";
+        hint.textContent = addon ? "勾上后加在互斥命中的那条金额上，只对指定客户生效。" : "不勾按规则包：包是相加就相加，包是互斥就互斥。";
+      }
+      if (customerReq) customerReq.hidden = !addon;
+    }
+
+    hitMode.addEventListener("change", syncHitMode);
+
+    var matchDim = document.getElementById("matchDim");
+    var typeBox = document.getElementById("commissionTypeChips");
+    var productBox = document.getElementById("salesProductChips");
+    var typeReq = document.getElementById("typeReq");
+    var productReq = document.getElementById("productReq");
+    var typeHint = document.getElementById("typeHint");
+    var productHint = document.getElementById("productHint");
+    var matchDimHint = document.getElementById("matchDimHint");
+
+    function syncMatchDim() {
+      if (!matchDim || !typeBox || !productBox) return;
+      var byType = matchDim.value === "type";
+      typeBox.classList.toggle("is-off", !byType);
+      productBox.classList.toggle("is-off", byType);
+      if (typeReq) typeReq.hidden = !byType;
+      if (productReq) productReq.hidden = byType;
+      if (typeHint) typeHint.textContent = byType ? "至少勾选一项。" : "当前按销售产品命中，提成类型不参与。";
+      if (productHint) productHint.textContent = byType ? "当前按提成类型命中，销售产品不参与。" : "只显示已启用的产品。至少勾选一项。";
+      if (matchDimHint) {
+        matchDimHint.style.color = "";
+        matchDimHint.textContent = "一条规则只按其中一种命中。";
+      }
+    }
+
+    if (matchDim) matchDim.addEventListener("change", syncMatchDim);
+    syncMatchDim();
+
+    if (new URLSearchParams(location.search).get("hit") === "addon") {
+      hitMode.checked = true;
+      var name = document.getElementById("ruleName");
+      var code = document.getElementById("ruleCode");
+      if (name) name.value = "大客户计费重";
+      if (code) code.value = "规则_直客业务员_大客户计费重";
+      document.querySelectorAll("#customerChips .chip").forEach(function (c) {
+        var t = c.textContent || "";
+        c.classList.toggle("on", t.indexOf("大客户") >= 0 || t.indexOf("宁波远航") >= 0);
+      });
+      var weightTab = document.querySelector('.tab[data-panel="calc-panel-weight"]');
+      if (weightTab) weightTab.click();
+    }
+    syncHitMode();
+
+    document.querySelectorAll("button").forEach(function (btn) {
+      if ((btn.textContent || "").indexOf("保存") < 0) return;
+      btn.addEventListener("click", function (e) {
+        if (matchDim && typeBox && productBox) {
+          var box = matchDim.value === "type" ? typeBox : productBox;
+          if (!box.querySelector(".chip.on")) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (matchDimHint) {
+              matchDimHint.style.color = "#b91c1c";
+              matchDimHint.textContent = matchDim.value === "type" ? "提成类型至少勾一项。" : "销售产品至少勾一项。";
+            }
+            var prod = document.getElementById("sec-product");
+            if (prod) prod.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+          }
+        }
+        if (!hitMode.checked) return;
+        if (document.querySelectorAll("#customerChips .chip.on").length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (hint) {
+          hint.style.color = "#b91c1c";
+          hint.textContent = "附加规则至少勾一个指定客户。";
+        }
+        var sec = document.getElementById("sec-customer");
+        if (sec) sec.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    });
+  })();
+</script>
+<script src="commission-v40-points.js"></script>
+<script src="commission-v40-bridge.js"></script>
 </body>
 </html>
