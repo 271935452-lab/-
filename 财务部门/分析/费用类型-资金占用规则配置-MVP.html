@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>费用类型 · 资金占用规则配置 · 5</title>
+  <style>
+    :root {
+      --nav: #1677ff; --primary: #1677ff; --warn: #fa8c16;
+      --bg: #f0f2f5; --line: #e8e8e8; --text: #262626; --muted: #8c8c8c;
+      --ok: #389e0d; --danger: #cf1322;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--primary); text-decoration: none; }
+
+    .app { min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar {
+      height: 40px; background: var(--nav); color: #fff;
+      display: flex; align-items: center; padding: 0 8px; gap: 2px; flex-shrink: 0;
+    }
+    .topbar .tab {
+      padding: 8px 14px; color: rgba(255,255,255,.85); white-space: nowrap; font-size: 13px;
+    }
+    .topbar .tab.on {
+      background: #fff; color: var(--warn); font-weight: 700; border-radius: 4px 4px 0 0;
+    }
+    .topbar .right {
+      margin-left: auto; display: flex; align-items: center; gap: 12px;
+      font-size: 12px; color: rgba(255,255,255,.9);
+    }
+    .topbar .right a { color: #fff; }
+    .topbar .search {
+      height: 26px; border: 0; border-radius: 2px; padding: 0 8px; width: 140px; font-size: 12px;
+    }
+
+    .main { flex: 1; padding: 8px 12px 16px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+    .mk {
+      display: inline-block; padding: 0 5px; height: 16px; line-height: 14px; border-radius: 2px;
+      font-size: 10px; font-weight: 700; border: 1px solid; vertical-align: middle;
+    }
+    .mk.v5 { color: #0958d9; background: #e6f4ff; border-color: #91caff; }
+    .mk.ok { color: #389e0d; background: #f6ffed; border-color: #b7eb8f; }
+    .mk.wait { color: #d48806; background: #fffbe6; border-color: #ffe58f; }
+    .mk.off { color: #8c8c8c; background: #f5f5f5; border-color: #d9d9d9; }
+
+    .panel { background: #fff; border: 1px solid var(--line); border-radius: 4px; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+    /* 现网：顶筛 + 右侧查询/重置竖排 */
+    .filter-live {
+      display: flex; align-items: flex-start; gap: 12px; padding: 12px 12px 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    .fg {
+      flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 16px;
+    }
+    .fi { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .fi > label {
+      flex: 0 0 auto; color: var(--muted); font-size: 12px; white-space: nowrap;
+    }
+    .fi .ctl { flex: 1; min-width: 0; }
+    .fi input, .fi select {
+      width: 100%; height: 28px; border: 1px solid #d9d9d9; border-radius: 2px; padding: 0 8px; background: #fff;
+    }
+    .filter-side {
+      flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding-top: 0;
+    }
+    .filter-side .btn { min-width: 72px; justify-content: center; height: 32px; }
+
+    .btn {
+      height: 28px; padding: 0 12px; border: 1px solid #d9d9d9; border-radius: 2px;
+      background: #fff; color: var(--text); display: inline-flex; align-items: center; gap: 4px;
+      font-size: 12px; white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn.primary:hover { background: #4096ff; border-color: #4096ff; color: #fff; }
+    .btn.link { border: 0; background: none; color: var(--primary); height: auto; padding: 0 4px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    .toolbar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 8px 12px; border-bottom: 1px solid var(--line);
+    }
+
+    /* 现网：销售费用 / 管理费用 / 额外成本费用 橙底页签 */
+    .fee-tabs {
+      display: flex; gap: 0; padding: 0 12px; border-bottom: 1px solid var(--line); background: #fff;
+    }
+    .fee-tabs button {
+      border: none; background: transparent; padding: 8px 16px; color: var(--text);
+      font-size: 13px; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    }
+    .fee-tabs button.on {
+      color: #fff; background: var(--warn); border-radius: 2px 2px 0 0; border-bottom-color: var(--warn); font-weight: 700;
+    }
+
+    .table-wrap { overflow: auto; flex: 1; min-height: 280px; }
+    table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12px; }
+    thead th {
+      position: sticky; top: 0; z-index: 2; background: #fafafa; border-bottom: 1px solid var(--line);
+      padding: 6px 8px; text-align: left; font-weight: 600; color: #595959; white-space: nowrap;
+    }
+    thead tr.th-filters th {
+      top: 32px; font-weight: 400; padding: 4px 6px; background: #fff; vertical-align: middle;
+    }
+    .col-filter {
+      width: 100%; min-width: 56px; height: 24px; border: 1px solid #d9d9d9; border-radius: 2px;
+      padding: 0 6px; font-size: 11px; background: #fff;
+    }
+    tbody td {
+      padding: 6px 8px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; white-space: nowrap;
+    }
+    tbody tr:hover { background: #f5f9ff; }
+    tbody tr.selected { background: #e6f7ff; }
+    .mono { font-family: Consolas, "SF Mono", monospace; }
+    .new-col { background: #fff7e6; }
+    .muted { color: var(--muted); font-size: 11px; }
+    .status-on { color: #389e0d; font-weight: 600; }
+    .rule-chip {
+      display: inline-block; margin: 1px 2px; padding: 0 6px; border-radius: 2px; font-size: 11px;
+      line-height: 18px; border: 1px solid #d9d9d9; background: #fafafa; white-space: nowrap;
+    }
+    .rule-chip.on { border-color: #91d5ff; background: #e6f7ff; color: #096dd9; }
+    .rule-chip.off { color: #8c8c8c; }
+    .rule-chip.wait { border-color: #ffd591; background: #fff7e6; color: #d46b08; }
+    .pager {
+      display: flex; align-items: center; gap: 12px; padding: 6px 12px;
+      border-top: 1px solid var(--line); font-size: 12px; color: var(--muted);
+    }
+
+    .mask {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 100;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .mask.open { display: flex; }
+    .modal {
+      width: 920px; max-width: 96vw; max-height: 92vh; background: #fff; border-radius: 4px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.18); display: flex; flex-direction: column;
+    }
+    .modal-hd {
+      padding: 12px 16px; border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-hd h3 { margin: 0; font-size: 15px; }
+    .close { border: 0; background: none; color: var(--muted); font-size: 20px; line-height: 1; }
+    .modal-bd { padding: 14px 16px; overflow: auto; flex: 1; }
+    .modal-ft {
+      padding: 10px 16px; border-top: 1px solid var(--line);
+      display: flex; justify-content: flex-end; gap: 8px;
+    }
+
+    .basic-sec {
+      font-weight: 700; margin: 0 0 12px; padding-left: 8px;
+      border-left: 3px solid #1890ff; color: #096dd9; font-size: 13px;
+    }
+    .basic-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; margin-bottom: 4px;
+    }
+    .basic-grid .fi { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .basic-grid .fi > label { color: #595959; font-size: 12px; }
+    .basic-grid .fi > label.req::before { content: "*"; color: #ff4d4f; margin-right: 2px; }
+    .basic-grid .fi input, .basic-grid .fi select, .basic-grid .fi textarea {
+      width: 100%; height: 32px; border: 1px solid #d9d9d9; border-radius: 2px; padding: 0 8px; background: #fff;
+    }
+    .basic-grid .fi textarea { height: 64px; padding: 6px 8px; resize: vertical; }
+    .basic-grid .fi input[readonly] { background: #f5f5f5; color: #8c8c8c; }
+    .form-grid {
+      display: grid; grid-template-columns: 120px 1fr 120px 1fr; gap: 10px 12px; align-items: center;
+    }
+    .form-grid label.lab { text-align: right; color: var(--muted); font-size: 12px; }
+    .form-grid .req::before { content: "*"; color: var(--danger); margin-right: 2px; }
+    .form-grid input, .form-grid select, .form-grid textarea {
+      width: 100%; height: 28px; border: 1px solid #d9d9d9; border-radius: 2px; padding: 0 8px;
+    }
+    .form-grid textarea { height: 64px; padding: 6px 8px; resize: vertical; }
+    .form-grid .span3 { grid-column: 2 / span 3; }
+    .radios { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .radios label { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
+
+    .block {
+      margin-top: 14px; border: 1px solid #91d5ff; border-radius: 4px; overflow: hidden; background: #f0f9ff;
+    }
+    .block-hd {
+      padding: 8px 12px; background: #e6f7ff; border-bottom: 1px solid #91d5ff;
+      display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px;
+    }
+    .block-bd { padding: 10px 12px; background: #fff; }
+    .rules-table { width: 100%; min-width: 0; }
+    .rules-table th, .rules-table td { padding: 6px; white-space: normal; border-bottom: 1px solid #f0f0f0; }
+    .rules-table select, .rules-table input { min-width: 0; width: 100%; height: 28px; border: 1px solid #d9d9d9; border-radius: 2px; }
+
+    .toast {
+      position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,.78); color: #fff; padding: 8px 18px; border-radius: 4px;
+      z-index: 300; opacity: 0; pointer-events: none; transition: .2s; font-size: 13px;
+    }
+    .toast.show { opacity: 1; }
+
+    .mask-hist { z-index: 120; }
+    .modal.hist { width: 860px; }
+    .hist-tip {
+      margin: 0 0 10px; padding: 8px 10px; background: #f6ffed; border: 1px solid #b7eb8f;
+      border-radius: 4px; color: #389e0d; font-size: 12px; line-height: 1.55;
+    }
+    .hist-table { width: 100%; min-width: 0; }
+    .hist-table th, .hist-table td {
+      padding: 8px 10px; border-bottom: 1px solid #f0f0f0; white-space: normal; vertical-align: top;
+    }
+    .hist-table th { background: #fafafa; font-weight: 600; color: #595959; white-space: nowrap; }
+    .hist-chg { color: #262626; }
+    .hist-chg b { color: #cf1322; font-weight: 600; }
+
+    .doc-bar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 8px 12px; border-bottom: 1px solid var(--line); background: #fafafa;
+    }
+    .doc-bar .doc-title { font-weight: 700; font-size: 13px; margin-right: 4px; }
+    .doc-bar .doc-sub { color: var(--muted); font-size: 12px; margin-right: auto; }
+    .btn-doc {
+      height: 28px; padding: 0 10px; border: 1px solid #91caff; border-radius: 2px;
+      background: #e6f4ff; color: #0958d9; font-size: 12px;
+    }
+    .btn-doc:hover { background: #bae0ff; }
+    .btn-doc.on { background: #1677ff; border-color: #1677ff; color: #fff; }
+    .topbar .btn-doc {
+      height: 26px; border-color: rgba(255,255,255,.55); background: rgba(255,255,255,.14); color: #fff;
+    }
+    .topbar .btn-doc:hover { background: rgba(255,255,255,.28); color: #fff; }
+    .topbar .btn-doc.on { background: #fff; color: #1677ff; border-color: #fff; }
+
+    .mask-doc { z-index: 140; }
+    .modal.doc { width: min(920px, 96vw); max-height: 90vh; }
+    .doc-sum { margin: 0 0 10px; color: #595959; font-size: 13px; line-height: 1.6; }
+    .doc-bullets { margin: 0 0 12px; padding-left: 18px; }
+    .doc-bullets li { margin: 4px 0; line-height: 1.55; }
+    .pt {
+      border-top: 1px solid #f0f0f0; padding: 12px 0 4px; margin-top: 8px;
+    }
+    .pt:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+    .pt-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .pt-pin {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 20px; height: 20px; border-radius: 50%; background: #ff8a00; color: #fff;
+      font-size: 11px; font-weight: 700;
+    }
+    .pt-kind {
+      font-size: 11px; color: #0958d9; background: #e6f4ff; padding: 1px 6px; border-radius: 2px;
+    }
+    .pt-sum { margin: 0 0 6px; color: #595959; font-size: 12px; }
+    .pt-grid {
+      display: grid; grid-template-columns: 52px 1fr; gap: 4px 8px; font-size: 12px; line-height: 1.55;
+    }
+    .pt-grid b { color: #8c8c8c; font-weight: 600; }
+
+    .flow-wrap { padding: 4px 0 8px; }
+    .flow-lane {
+      display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-bottom: 14px;
+    }
+    .flow-box {
+      flex: 1 1 140px; min-width: 120px; max-width: 200px;
+      border: 1px solid #91caff; background: #e6f7ff; border-radius: 6px; padding: 10px 12px;
+      font-size: 12px; line-height: 1.45;
+    }
+    .flow-box b { display: block; margin-bottom: 4px; color: #0958d9; font-size: 13px; }
+    .flow-box.warn { border-color: #ffd591; background: #fff7e6; }
+    .flow-box.warn b { color: #d46b08; }
+    .flow-box.ok { border-color: #b7eb8f; background: #f6ffed; }
+    .flow-box.ok b { color: #389e0d; }
+    .flow-box.muted { border-color: #d9d9d9; background: #fafafa; }
+    .flow-box.muted b { color: #595959; }
+    .flow-arrow {
+      align-self: center; color: #1677ff; font-weight: 700; font-size: 16px; flex: 0 0 auto;
+    }
+    .flow-sec { font-weight: 700; margin: 4px 0 8px; font-size: 13px; color: #262626; }
+    .flow-note { margin: 0; font-size: 12px; color: #8c8c8c; line-height: 1.55; }
+
+    @media (max-width: 1100px) {
+      .fg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .fg { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 100px 1fr; }
+      .form-grid .span3 { grid-column: 2; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="tab">控制台</div>
+    <div class="tab">地址主档</div>
+    <div class="tab">结算合同</div>
+    <div class="tab on">费用类型</div>
+    <div class="right">
+      <button type="button" class="btn-doc" id="btnFeatDoc">功能说明</button>
+      <button type="button" class="btn-doc" id="btnPointsDoc">交互清单</button>
+      <button type="button" class="btn-doc" id="btnFlowDoc">流程图</button>
+      <input class="search" placeholder="菜单搜索" />
+      <a href="../5.0-模块导航.html">← 财务 5</a>
+      <a href="../收款/5.0/资金占用管理-完整方案-20261212.md">完整方案</a>
+      <a href="资金占用报表-MVP.html">资金占用报表</a>
+      <a href="../收款/客户管理-中信保合同账期-MVP.html">客户管理·计费策略</a>
+      <a href="资金占用报表-MVP-PRD-交互稿.html">交互 PRD</a>
+      <span>平台管理员(ADMIN)</span>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="panel">
+      <div class="filter-live">
+        <div class="fg">
+          <div class="fi"><label>费用名称</label><div class="ctl"><input id="qName" placeholder="请输入" /></div></div>
+          <div class="fi"><label>费用类别</label><div class="ctl">
+            <select id="qCat"><option value="">请选择</option><option>应收</option><option>应付</option></select>
+          </div></div>
+          <div class="fi"><label>业务领域</label><div class="ctl">
+            <select id="qDomain"><option value="">请选择</option><option>销售费用</option><option>管理费用</option><option>额外成本费用</option></select>
+          </div></div>
+          <div class="fi"><label>费用大类</label><div class="ctl">
+            <select id="qBig"><option value="">请选择</option><option>运输类</option><option>关务类</option><option>其他</option></select>
+          </div></div>
+          <div class="fi"><label>费用状态</label><div class="ctl">
+            <select id="qStatus"><option value="">请选择</option><option>启用</option><option>停用</option></select>
+          </div></div>
+        </div>
+        <div class="filter-side">
+          <button type="button" class="btn primary" id="btnQueryTop">查询</button>
+          <button type="button" class="btn primary" id="btnReset">重置</button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button type="button" class="btn primary" id="btnQuery">查询数据</button>
+        <button type="button" class="btn primary" id="btnAdd">新增数据</button>
+        <button type="button" class="btn primary" id="btnEdit" disabled>编辑数据</button>
+        <button type="button" class="btn" id="btnHist" disabled title="查看该费用类型资金占用规则变更">查看历史</button>
+      </div>
+
+      <div class="fee-tabs">
+        <button type="button" class="on" data-domain="销售费用">销售费用</button>
+        <button type="button" data-domain="管理费用">管理费用</button>
+        <button type="button" data-domain="额外成本费用">额外成本费用</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:36px"></th>
+              <th>序号</th>
+              <th>费用类型编号</th>
+              <th>费用类型名称</th>
+              <th>费用类别</th>
+              <th>业务领域</th>
+              <th>费用大类</th>
+              <th>费用小类</th>
+              <th>状态</th>
+              <th>客户是否锁定</th>
+              <th>是否生成业务员成本</th>
+              <th class="new-col">纳入资金占用 <span class="mk v5">5</span></th>
+              <th class="new-col">起算规则 <span class="mk v5">5</span></th>
+              <th class="new-col">生效日期 <span class="mk v5">5</span></th>
+              <th>备注</th>
+              <th>所属总部</th>
+              <th>创建人</th>
+            </tr>
+            <tr class="th-filters">
+              <th></th>
+              <th></th>
+              <th><input class="col-filter" data-cf="code" placeholder="" /></th>
+              <th><input class="col-filter" data-cf="name" placeholder="" /></th>
+              <th><input class="col-filter" data-cf="cat" placeholder="" /></th>
+              <th><input class="col-filter" data-cf="domain" placeholder="" /></th>
+              <th><input class="col-filter" data-cf="big" placeholder="" /></th>
+              <th><input class="col-filter" data-cf="small" placeholder="" /></th>
+              <th><input class="col-filter" data-cf="status" placeholder="" /></th>
+              <th><input class="col-filter" data-cf="lock" placeholder="" /></th>
+              <th><input class="col-filter" data-cf="cost" placeholder="" /></th>
+              <th class="new-col"><input class="col-filter" data-cf="include" placeholder="" /></th>
+              <th class="new-col"></th>
+              <th class="new-col"></th>
+              <th><input class="col-filter" data-cf="remark" placeholder="" /></th>
+              <th></th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="pager"><span id="pagerText">共 0 条</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="mask">
+  <div class="modal">
+    <div class="modal-hd">
+      <h3 id="modalTitle">新增数据</h3>
+      <button type="button" class="close" id="btnClose">×</button>
+    </div>
+    <div class="modal-bd">
+      <div class="basic-sec">基本信息</div>
+      <div class="basic-grid">
+        <div class="fi">
+          <label class="req">费用类型编号</label>
+          <input id="fCode" placeholder="请输入费用类型编号" />
+        </div>
+        <div class="fi">
+          <label class="req">费用类型名称</label>
+          <input id="fName" placeholder="请输入费用类型名称" />
+        </div>
+        <div class="fi">
+          <label class="req">费用类别</label>
+          <select id="fCat">
+            <option value="">请选择</option>
+            <option>销售/渠道费用 (0)</option>
+            <option>管理费用 (1)</option>
+            <option>额外成本费用 (2)</option>
+          </select>
+        </div>
+        <div class="fi">
+          <label>费用大类</label>
+          <select id="fBig"><option value="">请选择费用大类</option><option>运输类</option><option>关务类</option><option>仓储类</option><option>其他</option></select>
+        </div>
+        <div class="fi">
+          <label>费用小类</label>
+          <select id="fSmall"><option value="">请选择费用小类</option><option>海运</option><option>陆运</option><option>关务</option><option>仓配</option><option>其他</option></select>
+        </div>
+        <div class="fi">
+          <label class="req">启用状态</label>
+          <select id="fStatus"><option>启用 (1)</option><option>停用 (0)</option></select>
+        </div>
+        <div class="fi">
+          <label class="req">客户是否锁定</label>
+          <div class="radios">
+            <label><input type="radio" name="lock" value="是" /> 是</label>
+            <label><input type="radio" name="lock" value="否" checked /> 否</label>
+          </div>
+        </div>
+        <div class="fi">
+          <label class="req">是否生成业务员成本</label>
+          <div class="radios">
+            <label><input type="radio" name="cost" value="是" checked /> 是</label>
+            <label><input type="radio" name="cost" value="否" /> 否</label>
+          </div>
+        </div>
+        <div class="fi">
+          <label>备注</label>
+          <textarea id="fRemark" placeholder=""></textarea>
+        </div>
+      </div>
+      <input type="hidden" id="fDomain" value="销售费用" />
+
+      <div class="block">
+        <div class="block-hd">
+          资金占用规则
+          <button type="button" class="btn link" id="btnHistInModal" style="margin-left:auto;font-weight:400">查看历史</button>
+        </div>
+        <div class="block-bd">
+          <div class="form-grid" style="margin-bottom:10px">
+            <label class="lab">是否纳入资金占用</label>
+            <div class="radios span3">
+              <label><input type="radio" name="include" value="是" checked /> 是</label>
+              <label><input type="radio" name="include" value="否" /> 否</label>
+            </div>
+          </div>
+          <table class="rules-table">
+            <thead>
+              <tr>
+                <th style="width:28%">适用范围</th>
+                <th style="width:36%">应结款起算时间</th>
+                <th style="width:24%">生效日期</th>
+                <th style="width:12%">操作</th>
+              </tr>
+            </thead>
+            <tbody id="ruleRows"></tbody>
+          </table>
+          <div style="margin-top:8px">
+            <button type="button" class="btn" id="btnAddRule">+ 增加覆盖规则</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button type="button" class="btn" id="btnCancel">取消</button>
+      <button type="button" class="btn primary" id="btnSave">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask mask-hist" id="histMask">
+  <div class="modal hist">
+    <div class="modal-hd">
+      <h3 id="histTitle">规则变更历史</h3>
+      <button type="button" class="close" id="btnHistClose">×</button>
+    </div>
+    <div class="modal-bd">
+      <p class="hist-tip">记录纳入状态、适用范围、应结款起算时间、生效日期的变更；历史费用仍按业务日命中当时生效规则（不因后改配置改写已出单结果）。</p>
+      <table class="hist-table">
+        <thead>
+          <tr>
+            <th style="width:148px">变更时间</th>
+            <th style="width:72px">操作人</th>
+            <th style="width:88px">费用编号</th>
+            <th>变更内容</th>
+          </tr>
+        </thead>
+        <tbody id="histBody"></tbody>
+      </table>
+    </div>
+    <div class="modal-ft">
+      <button type="button" class="btn" id="btnHistOk">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask mask-doc" id="docMask">
+  <div class="modal doc">
+    <div class="modal-hd">
+      <h3 id="docTitle">功能说明</h3>
+      <button type="button" class="close" id="btnDocClose">×</button>
+    </div>
+    <div class="modal-bd" id="docBody"></div>
+    <div class="modal-ft">
+      <button type="button" class="btn" id="btnDocOk">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var START_OPTS = ["到货时间", "开船时间", "费用确认时间", "报关放行/税单日期"];
+var SCOPE_OPTS = ["全部", "整柜", "非整柜"];
+var FAIL_OPTS = ["待补数据（不按 0 算）"];
+var FAIL0 = FAIL_OPTS[0];
+
+var FEES = [
+  { code:"A01", name:"运费", cat:"销售/渠道费用 (0)", domain:"销售费用", big:"运输类", small:"海运", status:"启用", lock:"否", cost:"是", remark:"散货运费", org:"腾信国际", creator:"管理员", include:"是",
+    rules:[{ scope:"全部", start:"到货时间", effective:"2026-01-01", fail:FAIL0, id:"R-A01-ALL" },{ scope:"整柜", start:"开船时间", effective:"2026-01-01", fail:FAIL0, id:"R-A01-FCL" }] },
+  { code:"A02", name:"海运费", cat:"销售/渠道费用 (0)", domain:"销售费用", big:"运输类", small:"海运", status:"启用", lock:"否", cost:"是", remark:"整柜海运常见", org:"腾信国际", creator:"管理员", include:"是",
+    rules:[{ scope:"全部", start:"到货时间", effective:"2026-01-01", fail:FAIL0, id:"R-A02-ALL" },{ scope:"整柜", start:"开船时间", effective:"2026-01-01", fail:FAIL0, id:"R-A02-FCL" }] },
+  { code:"A66", name:"关税", cat:"销售/渠道费用 (0)", domain:"销售费用", big:"关务类", small:"关务", status:"启用", lock:"是", cost:"否", remark:"待财务确认基准", org:"腾信国际", creator:"管理员", include:"否", rules:[] },
+  { code:"A82", name:"拖车费", cat:"销售/渠道费用 (0)", domain:"销售费用", big:"运输类", small:"海运", status:"启用", lock:"否", cost:"是", remark:"", org:"腾信国际", creator:"管理员", include:"是",
+    rules:[{ scope:"全部", start:"到货时间", effective:"2026-01-01", fail:FAIL0, id:"R-A82-ALL" },{ scope:"整柜", start:"开船时间", effective:"2026-01-01", fail:FAIL0, id:"R-A82-FCL" }] },
+  { code:"A88", name:"混合费用", cat:"销售/渠道费用 (0)", domain:"销售费用", big:"其他", small:"其他", status:"启用", lock:"否", cost:"否", remark:"含关税+非关税先不拆", org:"腾信国际", creator:"管理员", include:"否", rules:[] },
+  { code:"A99", name:"其他费", cat:"销售/渠道费用 (0)", domain:"销售费用", big:"其他", small:"其他", status:"启用", lock:"否", cost:"是", remark:"默认到货时间", org:"腾信国际", creator:"管理员", include:"是",
+    rules:[{ scope:"全部", start:"到货时间", effective:"2026-01-01", fail:FAIL0, id:"R-A99-ALL" }] },
+  { code:"M01", name:"办公杂费", cat:"管理费用 (1)", domain:"管理费用", big:"其他", small:"其他", status:"启用", lock:"否", cost:"否", remark:"不进资金占用", org:"腾信国际", creator:"管理员", include:"否", rules:[] },
+  { code:"E01", name:"额外操作费", cat:"额外成本费用 (2)", domain:"额外成本费用", big:"其他", small:"其他", status:"启用", lock:"是", cost:"是", remark:"", org:"腾信国际", creator:"管理员", include:"是",
+    rules:[{ scope:"全部", start:"费用确认时间", effective:"2026-01-01", fail:FAIL0, id:"R-E01-ALL" }] },
+  { code:"A90", name:"仓储费", cat:"销售/渠道费用 (0)", domain:"销售费用", big:"仓储类", small:"仓配", status:"启用", lock:"否", cost:"是", remark:"", org:"腾信国际", creator:"管理员", include:"是",
+    rules:[{ scope:"全部", start:"到货时间", effective:"2026-01-01", fail:FAIL0, id:"R-A90-ALL" }] }
+];
+
+var activeDomain = "销售费用";
+var selectedIdx = -1;
+var editIndex = -1;
+var draftRules = [];
+var colFilters = {};
+var histFocusCode = "";
+
+/** 费用类型 · 资金占用规则变更历史（演示） */
+var HISTORY = [
+  { at:"2026-12-10 14:22:08", user:"陈敏", code:"A01", name:"运费",
+    chg:"应结款起算时间：全部 到货时间 → <b>到货时间</b>（新生效日 2026-01-01）；新增覆盖：整柜 → <b>开船时间</b>" },
+  { at:"2026-11-18 09:41:33", user:"周倩", code:"A66", name:"关税",
+    chg:"纳入资金占用：是 → <b>否</b>（关税起算待财务确认，暂不参与计算）" },
+  { at:"2026-10-05 16:08:51", user:"陈敏", code:"A02", name:"海运费",
+    chg:"应结款起算时间：整柜 到货时间 → <b>开船时间</b>；生效日期 2026-01-01" },
+  { at:"2026-08-01 10:00:00", user:"管理员", code:"A01", name:"运费",
+    chg:"首次配置：纳入=是；全部 → <b>到货时间</b>（默认起算）；生效 2026-01-01" }
+];
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;" })[c];
+  });
+}
+function toast(msg) {
+  var el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function () { el.classList.remove("show"); }, 1800);
+}
+function resolveRule(fee, transport) {
+  if (!fee || fee.include !== "是") return { ok:false, reason:"未纳入资金占用 / 不适用", rule:null, start:null };
+  var rules = fee.rules || [];
+  var special = rules.find(function (r) { return r.scope === transport; });
+  if (special) {
+    return { ok:true, reason:"命中特殊规则（适用范围=" + transport + "）", rule:special, start:special.start || "到货时间" };
+  }
+  var def = rules.find(function (r) { return r.scope === "全部"; });
+  if (def) {
+    return { ok:true, reason:"命中费用类型默认规则（适用范围=全部）", rule:def, start:def.start || "到货时间" };
+  }
+  return { ok:false, reason:"未配置规则 → 不计算", rule:null, start:null };
+}
+function ruleChips(fee) {
+  if (fee.include !== "是") return '<span class="rule-chip off">不纳入</span>';
+  if (!fee.rules || !fee.rules.length) return '<span class="rule-chip wait">未配规则</span>';
+  return fee.rules.map(function (r) {
+    return '<span class="rule-chip on">' + esc(r.scope) + " → " + esc(r.start || "到货时间") + "</span>";
+  }).join("");
+}
+function effectiveText(fee) {
+  if (!fee.rules || !fee.rules.length) return "—";
+  var dates = fee.rules.map(function (r) { return r.effective; }).filter(Boolean);
+  return dates.length ? dates.sort()[0] : "—";
+}
+function includeTag(fee) {
+  if (fee.include === "是") return '<span class="mk ok">是</span>';
+  return '<span class="mk off">否</span>';
+}
+function matchCf(f, key, val) {
+  if (!val) return true;
+  var v = String(f[key] == null ? "" : f[key]).toLowerCase();
+  if (key === "include") {
+    if (val === "是" || val === "否") return f.include === val;
+    return (f.include + includeTag(f)).toLowerCase().indexOf(val) >= 0;
+  }
+  return v.indexOf(val) >= 0;
+}
+function filtered() {
+  var name = document.getElementById("qName").value.trim().toLowerCase();
+  var cat = document.getElementById("qCat").value;
+  var domainSel = document.getElementById("qDomain").value;
+  var big = document.getElementById("qBig").value;
+  var st = document.getElementById("qStatus").value;
+  return FEES.filter(function (f, idx) {
+    f._idx = idx;
+    if (f.domain !== activeDomain) return false;
+    if (name && (f.code + f.name).toLowerCase().indexOf(name) < 0) return false;
+    if (cat && f.cat !== cat) return false;
+    if (domainSel && f.domain !== domainSel) return false;
+    if (big && f.big !== big) return false;
+    if (st && f.status !== st) return false;
+    for (var k in colFilters) {
+      if (!matchCf(f, k, colFilters[k])) return false;
+    }
+    return true;
+  });
+}
+function render() {
+  var list = filtered();
+  document.getElementById("tbody").innerHTML = list.map(function (f, i) {
+    var idx = f._idx;
+    var sel = idx === selectedIdx ? " selected" : "";
+    return "<tr class=\"" + sel + "\" data-idx=\"" + idx + "\">" +
+      "<td><input type=\"radio\" name=\"rowPick\" " + (idx === selectedIdx ? "checked" : "") + " data-pick=\"" + idx + "\" /></td>" +
+      "<td>" + (i + 1) + "</td>" +
+      "<td class=\"mono\">" + esc(f.code) + "</td>" +
+      "<td>" + esc(f.name) + "</td>" +
+      "<td>" + esc(f.cat) + "</td>" +
+      "<td>" + esc(f.domain) + "</td>" +
+      "<td>" + esc(f.big) + "</td>" +
+      "<td>" + esc(f.small || "") + "</td>" +
+      "<td class=\"status-on\">" + esc(f.status) + "</td>" +
+      "<td>" + esc(f.lock || "否") + "</td>" +
+      "<td>" + esc(f.cost) + "</td>" +
+      "<td class=\"new-col\">" + includeTag(f) + "</td>" +
+      "<td class=\"new-col\">" + ruleChips(f) + "</td>" +
+      "<td class=\"new-col\">" + esc(effectiveText(f)) + "</td>" +
+      "<td>" + esc(f.remark || "") + "</td>" +
+      "<td>" + esc(f.org || "") + "</td>" +
+      "<td>" + esc(f.creator || "") + "</td>" +
+      "</tr>";
+  }).join("") || "<tr><td colspan=\"16\" style=\"text-align:center;color:#8c8c8c;padding:36px\">暂无数据</td></tr>";
+  document.getElementById("pagerText").textContent = "共 " + list.length + " 条 · 当前页签：" + activeDomain;
+  document.getElementById("btnEdit").disabled = selectedIdx < 0;
+  document.getElementById("btnHist").disabled = selectedIdx < 0;
+}
+function rulesSnap(rules) {
+  return (rules || []).map(function (r) {
+    return r.scope + "|" + r.start + "|" + (r.effective || "");
+  }).sort().join(";");
+}
+function describeRuleChange(before, after) {
+  var parts = [];
+  if ((before.include || "否") !== (after.include || "否")) {
+    parts.push("纳入资金占用：" + (before.include || "否") + " → <b>" + (after.include || "否") + "</b>");
+  }
+  var bMap = {}, aMap = {};
+  (before.rules || []).forEach(function (r) { bMap[r.scope] = r; });
+  (after.rules || []).forEach(function (r) { aMap[r.scope] = r; });
+  Object.keys(aMap).forEach(function (scope) {
+    var a = aMap[scope], b = bMap[scope];
+    if (!b) {
+      parts.push("新增覆盖：" + scope + " → <b>" + a.start + "</b>（生效 " + (a.effective || "—") + "）");
+      return;
+    }
+    if (b.start !== a.start) {
+      parts.push("应结款起算时间：" + scope + " " + b.start + " → <b>" + a.start + "</b>");
+    }
+    if ((b.effective || "") !== (a.effective || "")) {
+      parts.push("生效日期：" + scope + " " + (b.effective || "—") + " → <b>" + (a.effective || "—") + "</b>");
+    }
+  });
+  Object.keys(bMap).forEach(function (scope) {
+    if (!aMap[scope]) parts.push("删除规则：适用范围 <b>" + scope + "</b>（原起算 " + bMap[scope].start + "）");
+  });
+  return parts.join("；") || "保存规则（内容未变）";
+}
+function pushHistory(code, name, chgHtml) {
+  HISTORY.unshift({
+    at: new Date().toISOString().slice(0, 19).replace("T", " "),
+    user: "当前用户",
+    code: code,
+    name: name,
+    chg: chgHtml
+  });
+}
+function openHistory(code) {
+  histFocusCode = code || "";
+  var rows = HISTORY.filter(function (h) {
+    return !histFocusCode || h.code === histFocusCode;
+  });
+  var title = histFocusCode
+    ? ("规则变更历史 · " + histFocusCode + (rows[0] ? " " + rows[0].name : ""))
+    : "规则变更历史";
+  document.getElementById("histTitle").textContent = title;
+  document.getElementById("histBody").innerHTML = rows.map(function (h) {
+    return "<tr>" +
+      "<td class=\"mono\">" + esc(h.at) + "</td>" +
+      "<td>" + esc(h.user) + "</td>" +
+      "<td class=\"mono\">" + esc(h.code) + "</td>" +
+      "<td class=\"hist-chg\">" + h.chg + "</td>" +
+      "</tr>";
+  }).join("") || "<tr><td colspan=\"4\" style=\"text-align:center;color:#8c8c8c;padding:28px\">暂无变更记录</td></tr>";
+  document.getElementById("histMask").classList.add("open");
+}
+function closeHistory() {
+  document.getElementById("histMask").classList.remove("open");
+}
+function optHtml(list, val) {
+  return list.map(function (x) {
+    return "<option" + (x === val ? " selected" : "") + ">" + esc(x) + "</option>";
+  }).join("");
+}
+function renderRuleRows() {
+  var tb = document.getElementById("ruleRows");
+  if (!draftRules.length) {
+    tb.innerHTML = "<tr><td colspan=\"4\" style=\"text-align:center;color:#8c8c8c;padding:12px\">暂无规则</td></tr>";
+    return;
+  }
+  tb.innerHTML = draftRules.map(function (r, i) {
+    return "<tr>" +
+      "<td><select data-k=\"scope\" data-i=\"" + i + "\">" + optHtml(SCOPE_OPTS, r.scope) + "</select></td>" +
+      "<td><select data-k=\"start\" data-i=\"" + i + "\">" + optHtml(START_OPTS, r.start) + "</select></td>" +
+      "<td><input type=\"date\" data-k=\"effective\" data-i=\"" + i + "\" value=\"" + esc(r.effective || "") + "\" /></td>" +
+      "<td><button type=\"button\" class=\"btn link\" data-del=\"" + i + "\">删除</button></td>" +
+      "</tr>";
+  }).join("");
+}
+function setRadio(name, val) {
+  document.querySelectorAll("input[name=\"" + name + "\"]").forEach(function (n) { n.checked = n.value === val; });
+}
+function openModal(idx) {
+  editIndex = idx;
+  var isNew = idx < 0;
+  document.getElementById("modalTitle").textContent = isNew ? "新增数据" : "编辑数据";
+  var catByDomain = {
+    "销售费用":"销售/渠道费用 (0)",
+    "管理费用":"管理费用 (1)",
+    "额外成本费用":"额外成本费用 (2)"
+  };
+  var f = isNew ? {
+    code:"", name:"", cat: catByDomain[activeDomain] || "销售/渠道费用 (0)", domain: activeDomain,
+    big:"", small:"", status:"启用",
+    lock:"否", cost:"是", remark:"", include:"是",
+    rules:[{ scope:"全部", start:"到货时间", effective:"2026-01-01", fail:FAIL0, id:"" }]
+  } : JSON.parse(JSON.stringify(FEES[idx]));
+
+  var codeEl = document.getElementById("fCode");
+  codeEl.value = f.code;
+  codeEl.readOnly = !isNew;
+  document.getElementById("fName").value = f.name;
+  document.getElementById("fCat").value = f.cat || catByDomain[f.domain] || "";
+  document.getElementById("fDomain").value = f.domain || activeDomain;
+  document.getElementById("fBig").value = f.big || "";
+  document.getElementById("fSmall").value = f.small || "";
+  document.getElementById("fStatus").value = f.status === "停用" ? "停用 (0)" : "启用 (1)";
+  document.getElementById("fRemark").value = f.remark || "";
+  setRadio("lock", f.lock || f.bear || "否");
+  setRadio("cost", f.cost || "是");
+  setRadio("include", f.include || "是");
+  draftRules = (f.rules || []).map(function (r, i) {
+    return { scope:r.scope, start:r.start, effective:r.effective, fail:r.fail || FAIL0, id:r.id || ("R-DRAFT-" + (i + 1)) };
+  });
+  renderRuleRows();
+  var catEl = document.getElementById("fCat");
+  if (catEl && !catEl._bound) {
+    catEl._bound = true;
+    catEl.addEventListener("change", function () {
+      var map = {"销售/渠道费用 (0)":"销售费用","管理费用 (1)":"管理费用","额外成本费用 (2)":"额外成本费用"};
+      document.getElementById("fDomain").value = map[catEl.value] || activeDomain;
+    });
+  }
+  document.getElementById("mask").classList.add("open");
+}
+function closeModal() {
+  document.getElementById("mask").classList.remove("open");
+  editIndex = -1;
+}
+function saveModal() {
+  var code = document.getElementById("fCode").value.trim();
+  var name = document.getElementById("fName").value.trim();
+  var cat = document.getElementById("fCat").value;
+  if (!code || !name || !cat) { toast("请填写费用类型编号、名称、费用类别"); return; }
+  var include = (document.querySelector("input[name=include]:checked") || {}).value || "否";
+  if (include === "是") {
+    var scopes = {};
+    for (var i = 0; i < draftRules.length; i++) {
+      if (scopes[draftRules[i].scope]) { toast("同一适用范围只能有一条规则"); return; }
+      scopes[draftRules[i].scope] = 1;
+    }
+    if (!draftRules.length) { toast("纳入资金占用时请至少配置一条规则"); return; }
+  }
+  var domainByCat = {
+    "销售/渠道费用 (0)":"销售费用",
+    "管理费用 (1)":"管理费用",
+    "额外成本费用 (2)":"额外成本费用"
+  };
+  var domain = domainByCat[cat] || document.getElementById("fDomain").value || activeDomain;
+  document.getElementById("fDomain").value = domain;
+  var row = {
+    code: code, name: name, cat: cat,
+    domain: domain,
+    big: document.getElementById("fBig").value,
+    small: document.getElementById("fSmall").value,
+    status: document.getElementById("fStatus").value.indexOf("停用") >= 0 ? "停用" : "启用",
+    lock: (document.querySelector("input[name=lock]:checked") || {}).value || "否",
+    cost: (document.querySelector("input[name=cost]:checked") || {}).value || "是",
+    remark: document.getElementById("fRemark").value.trim(),
+    org: editIndex >= 0 ? (FEES[editIndex].org || "腾信国际") : "腾信国际",
+    creator: editIndex >= 0 ? (FEES[editIndex].creator || "管理员") : "管理员",
+    include: include,
+    rules: include === "是" ? draftRules.map(function (r, i) {
+      return { scope:r.scope, start:r.start, effective:r.effective, fail:r.fail, id:r.id || ("R-" + code + "-" + r.scope + "-" + (i + 1)) };
+    }) : []
+  };
+  var before = editIndex >= 0 ? FEES[editIndex] : { include:"否", rules:[] };
+  var changed = (before.include || "否") !== row.include ||
+    rulesSnap(before.rules) !== rulesSnap(row.rules);
+  if (editIndex >= 0) FEES[editIndex] = row;
+  else FEES.push(row);
+  if (changed || editIndex < 0) {
+    pushHistory(row.code, row.name, editIndex < 0
+      ? ("首次配置：纳入=<b>" + row.include + "</b>" + (row.rules.length
+        ? "；" + row.rules.map(function (r) { return r.scope + " → <b>" + r.start + "</b>"; }).join("；")
+        : ""))
+      : describeRuleChange(before, row));
+  }
+  selectedIdx = editIndex >= 0 ? editIndex : FEES.length - 1;
+  activeDomain = row.domain;
+  document.querySelectorAll(".fee-tabs button").forEach(function (b) {
+    b.classList.toggle("on", b.getAttribute("data-domain") === activeDomain);
+  });
+  closeModal();
+  render();
+  toast("已保存" + (changed || editIndex < 0 ? " · 已写入变更历史" : ""));
+}
+
+document.getElementById("btnAdd").onclick = function () { openModal(-1); };
+document.getElementById("btnEdit").onclick = function () {
+  if (selectedIdx < 0) { toast("请先勾选一行"); return; }
+  openModal(selectedIdx);
+};
+document.getElementById("btnHist").onclick = function () {
+  if (selectedIdx < 0) { toast("请先勾选一行"); return; }
+  openHistory(FEES[selectedIdx].code);
+};
+document.getElementById("btnHistInModal").onclick = function () {
+  var code = document.getElementById("fCode").value.trim();
+  if (!code) { toast("请先填写费用类型编号"); return; }
+  openHistory(code);
+};
+document.getElementById("btnHistClose").onclick = closeHistory;
+document.getElementById("btnHistOk").onclick = closeHistory;
+document.getElementById("histMask").addEventListener("click", function (e) {
+  if (e.target === document.getElementById("histMask")) closeHistory();
+});
+document.getElementById("btnClose").onclick = closeModal;
+document.getElementById("btnCancel").onclick = closeModal;
+document.getElementById("btnSave").onclick = saveModal;
+function doQuery() { render(); toast("已查询 " + filtered().length + " 条"); }
+document.getElementById("btnQuery").onclick = doQuery;
+document.getElementById("btnQueryTop").onclick = doQuery;
+document.getElementById("btnReset").onclick = function () {
+  ["qName","qCat","qDomain","qBig","qStatus"].forEach(function (id) { document.getElementById(id).value = ""; });
+  colFilters = {};
+  document.querySelectorAll(".col-filter").forEach(function (el) { el.value = ""; });
+  selectedIdx = -1;
+  render();
+  toast("已重置");
+};
+document.querySelectorAll(".fee-tabs button").forEach(function (btn) {
+  btn.onclick = function () {
+    activeDomain = btn.getAttribute("data-domain");
+    document.querySelectorAll(".fee-tabs button").forEach(function (b) { b.classList.remove("on"); });
+    btn.classList.add("on");
+    selectedIdx = -1;
+    render();
+  };
+});
+document.getElementById("btnAddRule").onclick = function () {
+  draftRules.push({
+    scope: draftRules.some(function (r) { return r.scope === "整柜"; }) ? "非整柜" : "整柜",
+    start: "开船时间", effective: "2026-01-01", fail: FAIL0, id: ""
+  });
+  renderRuleRows();
+};
+document.getElementById("ruleRows").addEventListener("change", function (e) {
+  var el = e.target, i = el.getAttribute("data-i"), k = el.getAttribute("data-k");
+  if (i == null || !k) return;
+  draftRules[Number(i)][k] = el.value;
+});
+document.getElementById("ruleRows").addEventListener("click", function (e) {
+  var btn = e.target.closest("[data-del]");
+  if (!btn) return;
+  draftRules.splice(Number(btn.getAttribute("data-del")), 1);
+  renderRuleRows();
+});
+document.getElementById("tbody").addEventListener("click", function (e) {
+  var tr = e.target.closest("tr[data-idx]");
+  if (!tr) return;
+  selectedIdx = Number(tr.getAttribute("data-idx"));
+  render();
+});
+document.querySelectorAll(".col-filter").forEach(function (el) {
+  el.addEventListener("input", function () {
+    colFilters[el.getAttribute("data-cf")] = el.value.trim().toLowerCase();
+    render();
+  });
+});
+document.getElementById("mask").addEventListener("click", function (e) {
+  if (e.target === document.getElementById("mask")) closeModal();
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key !== "Escape") return;
+  if (document.getElementById("docMask").classList.contains("open")) closeDoc();
+  else if (document.getElementById("histMask").classList.contains("open")) closeHistory();
+  else closeModal();
+});
+
+var FEATURE_DOC = {
+  title: "费用类型 · 资金占用规则",
+  summary: "在现网费用类型新增/编辑弹窗中配置是否纳入资金占用、适用范围、应结款起算时间与生效日期；规则按生效日版本匹配，变更可查历史。",
+  bullets: [
+    "是否纳入=否：该费用类型不参与资金占用计算，也不进待补。",
+    "纳入=是：至少一条规则；同一适用范围仅一条；「全部」为默认，「整柜/非整柜」可覆盖。",
+    "应结款起算时间：默认到货时间；可改为开船时间等其他业务节点。",
+    "生效日期：规则版本起点；历史费用按业务日命中当时有效规则，后改配置不改写已出单结果。",
+    "查看历史：列表勾选或弹窗入口；记录纳入/起算/生效日等变更（操作人、时间、内容）。"
+  ]
+};
+
+var INTERACT_POINTS = [
+  {
+    pin: 1, title: "是否纳入资金占用", kind: "配置",
+    summary: "费用类型级开关，决定该类型是否进入资金占用链路。",
+    body: ["财务要明确哪些费用计占用、哪些不算。", "弹窗「资金占用规则」区单选是/否。", "否：不计算、不进待补；是：必须配规则后才可保存。"]
+  },
+  {
+    pin: 2, title: "适用范围与覆盖", kind: "配置",
+    summary: "全部 / 整柜 / 非整柜；特殊适用范围优先于「全部」。",
+    body: ["整柜与散货起算可能不同。", "规则表可多行；同一适用范围不可重复。", "命中顺序：整柜/非整柜特殊 → 全部默认 → 未配置则不计算。"]
+  },
+  {
+    pin: 3, title: "应结款起算时间", kind: "配置 · 取值方式",
+    summary: "决定基准时间 T0 从哪个业务节点取值。",
+    body: ["起算口径要可配置、可追溯。", "下拉默认到货时间；可改为开船时间、费用确认时间等。", "新增规则默认写入到货时间。"]
+  },
+  {
+    pin: 4, title: "生效日期（规则版本）", kind: "配置",
+    summary: "规则版本生效起点，保护历史已算结果。",
+    body: ["改起算方式不能一刀切改旧单。", "每条规则填生效日。", "按费用业务日匹配当时有效规则版本。"]
+  },
+  {
+    pin: 5, title: "查看历史", kind: "追溯",
+    summary: "费用类型取值方式/纳入状态变更可查。",
+    body: ["改配置后要能审计谁改了什么。", "工具栏「查看历史」或弹窗规则区入口。", "记操作人、时间、纳入/起算/生效日变更内容；已出单结果仍看计算快照。"]
+  },
+  {
+    pin: 6, title: "与资金占用报表联动", kind: "下游",
+    summary: "全核销后按命中规则取 T0，算出占用进待财务处理。",
+    body: ["配置服务于出单与确认。", "报表红底列展示应结款基准、T0、占用费用等。", "命中规则取 T0（默认到货）后出单；确认后按处理方式下发。"]
+  }
+];
+
+function flowHtml() {
+  return "" +
+    "<div class=\"flow-wrap\">" +
+    "<div class=\"flow-sec\">① 费用类型配置</div>" +
+    "<div class=\"flow-lane\">" +
+    "<div class=\"flow-box\"><b>新增/编辑费用类型</b>现网弹窗 · 基本信息</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box\"><b>是否纳入资金占用</b>是 / 否</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box warn\"><b>否</b>不参与计算<br>不进待补</div>" +
+    "</div>" +
+    "<div class=\"flow-lane\">" +
+    "<div class=\"flow-box ok\"><b>是 · 配置规则</b>适用范围 + 起算时间 + 生效日期</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box\"><b>保存</b>校验唯一适用范围</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box\"><b>写入变更历史</b>操作人 · 时间 · 变更内容</div>" +
+    "</div>" +
+    "<div class=\"flow-sec\">② 出单命中（资金占用报表）</div>" +
+    "<div class=\"flow-lane\">" +
+    "<div class=\"flow-box\"><b>费用明细全核销</b>准入前提</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box\"><b>按业务日匹配规则</b>生效版本 · 整柜优先</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box\"><b>取起算时间 T0</b>到货 / 开船 / …</div>" +
+    "</div>" +
+    "<div class=\"flow-lane\">" +
+    "<div class=\"flow-box ok\"><b>取 T0（默认到货时间）</b>算占用天数与费用</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box\"><b>待财务处理</b>确认月 · 处理方式</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box muted\"><b>已下发 / 待线下部门扣</b></div>" +
+    "</div>" +
+    "<div class=\"flow-sec\">③ 追溯</div>" +
+    "<div class=\"flow-lane\">" +
+    "<div class=\"flow-box\"><b>配置侧</b>本页「查看历史」</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box\"><b>结果侧</b>报表明细 · 命中规则/起算快照</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box muted\"><b>口径</b>后改配置不改写已出单</div>" +
+    "</div>" +
+    "<p class=\"flow-note\">口径：<a href=\"../收款/5.0/资金占用管理-完整方案-20261212.md\" target=\"_blank\">完整方案 MD</a> · 费用类型规则与生效版本（BR-003）· 默认到货。</p>" +
+    "</div>";
+}
+
+function openDoc(kind) {
+  var title = "功能说明";
+  var html = "";
+  if (kind === "feat") {
+    title = "功能说明";
+    html = "<p class=\"doc-sum\">" + FEATURE_DOC.summary + "</p>" +
+      "<ul class=\"doc-bullets\">" + FEATURE_DOC.bullets.map(function (b) { return "<li>" + b + "</li>"; }).join("") + "</ul>" +
+      "<p class=\"flow-note\">口径以完整方案为准 · " +
+      "<a href=\"../收款/5.0/资金占用管理-完整方案-20261212.md\" target=\"_blank\">打开完整方案 MD →</a> · " +
+      "<a href=\"资金占用报表-MVP-PRD-交互稿.html\" target=\"_blank\">交互 PRD →</a></p>";
+  } else if (kind === "points") {
+    title = "交互清单";
+    html = "<p class=\"doc-sum\">与本页配置能力对应；每条含「为啥做 / 页面上 / 系统里」。</p>" +
+      INTERACT_POINTS.map(function (p) {
+        return "<div class=\"pt\">" +
+          "<div class=\"pt-hd\"><span class=\"pt-pin\">" + p.pin + "</span><b>" + p.title + "</b>" +
+          "<span class=\"pt-kind\">" + p.kind + "</span></div>" +
+          "<p class=\"pt-sum\">" + p.summary + "</p>" +
+          "<div class=\"pt-grid\">" +
+          "<b>为啥做</b><span>" + p.body[0] + "</span>" +
+          "<b>页面上</b><span>" + p.body[1] + "</span>" +
+          "<b>系统里</b><span>" + p.body[2] + "</span>" +
+          "</div></div>";
+      }).join("");
+  } else {
+    title = "流程图";
+    html = flowHtml();
+  }
+  document.getElementById("docTitle").textContent = title;
+  document.getElementById("docBody").innerHTML = html;
+  document.getElementById("docMask").classList.add("open");
+  ["btnFeatDoc", "btnPointsDoc", "btnFlowDoc"].forEach(function (id) {
+    document.getElementById(id).classList.toggle("on",
+      (kind === "feat" && id === "btnFeatDoc") ||
+      (kind === "points" && id === "btnPointsDoc") ||
+      (kind === "flow" && id === "btnFlowDoc"));
+  });
+}
+function closeDoc() {
+  document.getElementById("docMask").classList.remove("open");
+  ["btnFeatDoc", "btnPointsDoc", "btnFlowDoc"].forEach(function (id) {
+    document.getElementById(id).classList.remove("on");
+  });
+}
+document.getElementById("btnFeatDoc").onclick = function () { openDoc("feat"); };
+document.getElementById("btnPointsDoc").onclick = function () { openDoc("points"); };
+document.getElementById("btnFlowDoc").onclick = function () { openDoc("flow"); };
+document.getElementById("btnDocClose").onclick = closeDoc;
+document.getElementById("btnDocOk").onclick = closeDoc;
+document.getElementById("docMask").addEventListener("click", function (e) {
+  if (e.target === document.getElementById("docMask")) closeDoc();
+});
+
+render();
+</script>
+</body>
+</html>

@@ -3,81 +3,172 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>资金占用 · MVP（新）</title>
+  <title>资金占用报表 · 5（原入口升级 · 实时出单 / 按月确认）</title>
   <style>
     :root {
-      --nav: #1677ff; --primary: #1677ff;
+      --nav: #001529; --primary: #1890ff;
       --bg: #f0f2f5; --line: #e8e8e8; --text: #262626; --muted: #8c8c8c;
+      --ok: #389e0d; --warn: #d48806; --danger: #cf1322;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0; background: var(--bg); color: var(--text);
       font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     }
-    button, input, select { font: inherit; }
+    button, input, select, textarea { font: inherit; }
     button { cursor: pointer; }
+    a { color: var(--primary); text-decoration: none; }
     .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
     .topbar {
       height: 40px; background: var(--nav); color: #fff;
-      display: flex; align-items: center; padding: 0 12px; gap: 2px; flex-shrink: 0;
+      display: flex; align-items: center; padding: 0 12px; gap: 4px; flex-shrink: 0;
     }
-    .topbar .logo { font-weight: 700; margin-right: 10px; letter-spacing: .5px; }
-    .topbar .tab { padding: 6px 10px; color: rgba(255,255,255,.8); font-size: 12px; white-space: nowrap; }
-    .topbar .tab.on { background: #fff; color: var(--primary); font-weight: 700; border-radius: 4px 4px 0 0; }
-    .topbar .right { margin-left: auto; font-size: 12px; display: flex; gap: 12px; align-items: center; }
-    .topbar .right a { color: #fff; text-decoration: none; }
-    .main { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    .topbar .logo { font-weight: 700; margin-right: 12px; letter-spacing: .3px; }
+    .topbar .tab { padding: 6px 12px; border-radius: 4px 4px 0 0; color: rgba(255,255,255,.65); font-size: 12px; white-space: nowrap; }
+    .topbar .tab.on { background: #fff; color: #fa8c16; font-weight: 600; }
+    .topbar .right { margin-left: auto; font-size: 12px; color: rgba(255,255,255,.7); display: flex; gap: 12px; align-items: center; }
+    .topbar .right a { color: rgba(255,255,255,.85); text-decoration: none; }
+    .body { flex: 1; display: flex; min-height: 0; }
+    .side {
+      width: 56px; background: #001529; flex-shrink: 0;
+      display: flex; flex-direction: column; align-items: center; padding: 8px 0; gap: 6px;
+    }
+    .side .ico {
+      width: 36px; height: 36px; border-radius: 6px; color: rgba(255,255,255,.55);
+      display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+    }
+    .side .ico.on { background: var(--primary); color: #fff; }
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
     .crumb {
-      height: 34px; background: #fff; border-bottom: 1px solid var(--line);
+      height: 36px; background: #fff; border-bottom: 1px solid var(--line);
       display: flex; align-items: center; padding: 0 16px; gap: 8px; color: var(--muted); font-size: 12px; flex-shrink: 0;
     }
     .crumb b { color: var(--text); }
     .banner {
-      margin: 8px 16px 0; padding: 8px 12px; background: #fff7e6; border: 1px solid #ffd591;
-      border-radius: 4px; font-size: 12px; color: #ad6800; line-height: 1.65; flex-shrink: 0;
+      margin: 10px 16px 0; padding: 8px 12px; background: #fff7e6; border: 1px solid #ffd591;
+      border-radius: 4px; font-size: 12px; color: #ad6800; line-height: 1.55; flex-shrink: 0;
     }
     .banner b { color: #d46b08; }
-    .tag-new {
-      display: inline-block; margin: 0 2px; padding: 0 4px; border-radius: 2px;
-      background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; font-size: 11px; font-weight: 700; vertical-align: 1px;
+    .btn-doc {
+      height: 26px; padding: 0 10px; border: 1px solid #91caff; border-radius: 4px;
+      background: #e6f4ff; color: #0958d9; font-size: 12px; margin-left: 6px;
     }
-    .tag-ok {
-      display: inline-block; margin: 0 2px; padding: 0 4px; border-radius: 2px;
-      background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; font-size: 11px; font-weight: 700;
+    .btn-doc:hover { background: #bae0ff; }
+    .btn-doc.on { background: #1677ff; border-color: #1677ff; color: #fff; }
+    .mask-doc {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 200;
+      display: none; align-items: center; justify-content: center; padding: 16px;
     }
-    .tag-wait {
-      display: inline-block; margin: 0 2px; padding: 0 4px; border-radius: 2px;
-      background: #fffbe6; color: #d48806; border: 1px solid #ffe58f; font-size: 11px; font-weight: 700;
+    .mask-doc.open { display: flex; }
+    .modal-doc {
+      width: min(920px, 96vw); max-height: 90vh; background: #fff; border-radius: 8px;
+      box-shadow: 0 12px 40px rgba(0,0,0,.2); display: flex; flex-direction: column;
     }
-    .views { display: flex; margin: 8px 16px 0; flex-shrink: 0; }
+    .modal-doc .hd {
+      padding: 12px 16px; border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-doc .hd h3 { margin: 0; font-size: 15px; }
+    .modal-doc .bd { padding: 14px 16px; overflow: auto; flex: 1; }
+    .modal-doc .ft {
+      padding: 10px 16px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end;
+    }
+    .doc-sum { margin: 0 0 10px; color: #595959; font-size: 13px; line-height: 1.6; }
+    .doc-bullets { margin: 0 0 12px; padding-left: 18px; }
+    .doc-bullets li { margin: 4px 0; }
+    .pt { border-top: 1px solid #f0f0f0; padding: 12px 0 4px; margin-top: 8px; }
+    .pt:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+    .pt-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+    .pt-pin {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 20px; height: 20px; border-radius: 50%; background: #ff8a00; color: #fff;
+      font-size: 11px; font-weight: 700;
+    }
+    .pt-kind { font-size: 11px; color: #0958d9; background: #e6f4ff; padding: 1px 6px; border-radius: 2px; }
+    .pt-sum { margin: 0 0 6px; color: #595959; font-size: 12px; }
+    .pt-grid { display: grid; grid-template-columns: 52px 1fr; gap: 4px 8px; font-size: 12px; line-height: 1.55; }
+    .pt-grid b { color: #8c8c8c; font-weight: 600; }
+    .flow-sec { font-weight: 700; margin: 4px 0 8px; font-size: 13px; }
+    .flow-lane { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-bottom: 14px; }
+    .flow-box {
+      flex: 1 1 130px; min-width: 110px; max-width: 190px;
+      border: 1px solid #91caff; background: #e6f7ff; border-radius: 6px; padding: 10px 12px;
+      font-size: 12px; line-height: 1.45;
+    }
+    .flow-box b { display: block; margin-bottom: 4px; color: #0958d9; font-size: 13px; }
+    .flow-box.warn { border-color: #ffd591; background: #fff7e6; }
+    .flow-box.warn b { color: #d46b08; }
+    .flow-box.ok { border-color: #b7eb8f; background: #f6ffed; }
+    .flow-box.ok b { color: #389e0d; }
+    .flow-box.muted { border-color: #d9d9d9; background: #fafafa; }
+    .flow-box.muted b { color: #595959; }
+    .flow-arrow { align-self: center; color: #1677ff; font-weight: 700; font-size: 16px; }
+    .flow-note { margin: 0; font-size: 12px; color: #8c8c8c; line-height: 1.55; }
+    .tag-new, .mk.v5 {
+      display: inline-block; margin: 0 2px; padding: 0 4px; border-radius: 2px;
+      background: #e6f4ff; color: #0958d9; border: 1px solid #91caff; font-size: 11px; font-weight: 700; vertical-align: 1px;
+    }
+    .mk {
+      display: inline-block; padding: 0 5px; height: 16px; line-height: 14px; border-radius: 2px;
+      font-size: 10px; font-weight: 700; border: 1px solid; vertical-align: middle;
+    }
+    .mk.ok { color: var(--ok); background: #f6ffed; border-color: #b7eb8f; }
+    .mk.wait { color: var(--warn); background: #fffbe6; border-color: #ffe58f; }
+    .mk.off { color: #8c8c8c; background: #f5f5f5; border-color: #d9d9d9; }
+    .mk.danger { color: var(--danger); background: #fff1f0; border-color: #ffa39e; }
+    .views {
+      display: flex; margin: 8px 16px 0; flex-shrink: 0; flex-wrap: wrap;
+      padding: 0; border-bottom: 1px solid var(--line); background: #fff;
+    }
     .views button {
-      height: 32px; padding: 0 16px; border: 1px solid var(--line); background: #fff; color: var(--muted);
+      height: 32px; padding: 0 14px; border: 1px solid var(--line); background: #fff; color: var(--muted);
+      margin-left: -1px;
     }
-    .views button:first-child { border-radius: 4px 0 0 4px; }
-    .views button:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
+    .views button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+    .views button:last-child { border-radius: 0 4px 4px 0; }
     .views button.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; position: relative; z-index: 1; }
+    .views button .cnt {
+      display: inline-block; min-width: 14px; padding: 0 5px; margin-left: 4px;
+      border-radius: 8px; background: rgba(255,255,255,.25); font-size: 11px; font-weight: 600;
+    }
+    .views button:not(.on) .cnt { background: #f5f5f5; color: #8c8c8c; }
     .filter {
       margin: 8px 16px 0; background: #fff; border: 1px solid var(--line); border-radius: 4px;
-      padding: 12px 14px 10px; flex-shrink: 0;
+      padding: 12px 14px 8px; flex-shrink: 0;
     }
-    .fg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px 16px; align-items: center; }
-    .fi { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .fi label { flex: 0 0 88px; text-align: right; color: #595959; white-space: nowrap; }
+    .fg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; }
+    .fi { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+    .fi label { flex: 0 0 84px; text-align: right; color: var(--muted); padding-top: 6px; white-space: nowrap; }
     .fi .ctl { flex: 1; min-width: 0; }
     .fi input, .fi select { width: 100%; height: 32px; border: 1px solid #d9d9d9; border-radius: 4px; padding: 0 8px; background: #fff; }
     .range { display: flex; align-items: center; gap: 6px; }
     .range input { flex: 1; }
-    .more { display: none; grid-column: 1 / -2; }
-    .more.show { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; }
-    .filter-actions { display: flex; justify-content: flex-end; gap: 8px; align-self: start; }
+    .range span { color: var(--muted); flex-shrink: 0; }
+    .more { display: none; grid-column: 1 / -1; }
+    .more.show { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; }
+    .filter-actions {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      margin-top: 10px; padding-top: 8px; border-top: 1px dashed #f0f0f0; flex-wrap: wrap;
+    }
+    .filter-actions .left, .filter-actions .right { display: flex; gap: 8px; flex-wrap: wrap; }
     .btn {
       height: 32px; padding: 0 14px; border: 1px solid #d9d9d9; border-radius: 4px;
-      background: #fff; color: var(--text); white-space: nowrap;
+      background: #fff; color: var(--text); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
     }
     .btn:hover { border-color: var(--primary); color: var(--primary); }
     .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-    .btn.primary:hover { color: #fff; filter: brightness(1.05); }
-    .toolbar { margin: 8px 16px 0; display: flex; gap: 8px; flex-shrink: 0; }
+    .btn.primary:hover { background: #40a9ff; border-color: #40a9ff; color: #fff; }
+    .btn.ghost { background: #002140; border-color: #002140; color: #fff; }
+    .btn.ghost:hover { filter: brightness(1.1); color: #fff; }
+    .btn.link { border: 0; background: none; color: var(--primary); height: auto; padding: 0 4px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .toolbar { margin: 8px 16px 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; flex-shrink: 0; }
+    tfoot td {
+      position: sticky; bottom: 0; z-index: 2; background: #fffbe6; border-top: 1px solid #ffe58f;
+      padding: 8px 10px; white-space: nowrap; font-weight: 600; color: #ad6800;
+    }
+    tfoot td.new { background: #fff1f0; color: #cf1322; }
+    tfoot .sum-lab { font-weight: 500; color: #8c8c8c; margin-right: 4px; font-size: 11px; }
     .table-wrap {
       margin: 8px 16px 12px; flex: 1; min-height: 0; background: #fff;
       border: 1px solid var(--line); border-radius: 4px; display: flex; flex-direction: column; overflow: hidden;
@@ -88,33 +179,88 @@
       position: sticky; top: 0; z-index: 2; background: #fafafa; border-bottom: 1px solid var(--line);
       padding: 8px 10px; text-align: left; font-weight: 600; white-space: nowrap; color: #595959;
     }
-    thead th.new-col { background: #fff1f0; color: #cf1322; }
+    thead th.new, th.new { background: #fff1f0; color: #cf1322; }
+    .q {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 14px; height: 14px; margin-left: 4px; border-radius: 50%;
+      border: 1px solid #91caff; background: #e6f4ff; color: #1677ff;
+      font-size: 10px; font-weight: 700; line-height: 1; cursor: pointer; vertical-align: 1px;
+    }
+    th.new .q { border-color: #ffa39e; background: #fff1f0; color: #cf1322; }
+    .tip-pop {
+      position: fixed; z-index: 9999; max-width: 420px; padding: 10px 12px;
+      background: #fff; border: 1px solid #91caff; border-radius: 6px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.12); color: #262626; font-size: 12px; line-height: 1.55;
+      display: none; white-space: normal; word-break: break-word;
+    }
+    .tip-pop.show { display: block; }
+    .tip-pop b { display: block; margin-bottom: 4px; color: #0958d9; }
     tbody td { padding: 7px 10px; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
-    tbody td.new-col { background: #fffafa; }
+    tbody td.new { background: #fffafa; }
     tbody tr:hover td { background: #f5f9ff; }
-    tbody tr:hover td.new-col { background: #fff1f0; }
-    tbody tr.pending td.basis { color: #d48806; font-weight: 700; }
-    .mono { font-family: Consolas, "SF Mono", monospace; }
+    tbody tr:hover td.new { background: #fff1f0; }
+    tbody tr.selected td { background: #e6f7ff; }
+    tbody tr.selected td.new { background: #fff1f0; }
+    tbody tr { cursor: pointer; }
     .num { font-variant-numeric: tabular-nums; text-align: right; }
-    .neg { color: #cf1322; }
+    .mono { font-family: Consolas, "SF Mono", monospace; }
     .pager {
       display: flex; align-items: center; justify-content: space-between;
       padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); flex-shrink: 0;
     }
-    .rules { margin: 8px 16px 16px; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; overflow: auto; }
-    .rules h3 { margin: 14px 0 8px; font-size: 14px; }
-    .rules h3:first-child { margin-top: 0; }
-    .rules table { width: 100%; }
-    .rules td, .rules th { border: 1px solid var(--line); padding: 7px 8px; text-align: left; white-space: normal; }
-    .rules th { background: #fafafa; }
-    .note { font-size: 12px; color: var(--muted); line-height: 1.6; }
-    .toast {
-      position: fixed; top: 56px; left: 50%; transform: translateX(-50%) translateY(-8px);
-      background: rgba(0,0,0,.78); color: #fff; padding: 8px 16px; border-radius: 4px;
-      opacity: 0; pointer-events: none; transition: .2s; z-index: 20;
+    .tag {
+      display: inline-block; padding: 0 6px; border-radius: 2px; font-size: 11px; line-height: 18px; border: 1px solid transparent;
     }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .t-pend { background: #e6f4ff; color: #0958d9; border-color: #91caff; }
+    .t-dept { background: #fff7e6; color: #d46b08; border-color: #ffd591; }
+    .t-done { background: #f6ffed; color: #389e0d; border-color: #b7eb8f; }
+    .t-zero { background: #f5f5f5; color: #595959; border-color: #d9d9d9; }
+    .t-miss { background: #fff1f0; color: #cf1322; border-color: #ffa39e; }
+    .t-std { background: #e6f4ff; color: #0958d9; border-color: #91caff; }
+    .t-dp { background: #fff7e6; color: #d46b08; border-color: #ffd591; }
+    .t-off { background: #f5f5f5; color: #595959; border-color: #d9d9d9; }
+    .mask {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none;
+      align-items: flex-start; justify-content: flex-end; z-index: 40;
+    }
+    .mask.show { display: flex; }
+    .drawer {
+      width: min(560px, 100%); height: 100%; background: #fff; box-shadow: -4px 0 24px rgba(0,0,0,.12);
+      display: flex; flex-direction: column;
+    }
+    .drawer-hd {
+      padding: 12px 16px; border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600;
+    }
+    .drawer-hd .x { margin-left: auto; border: 0; background: transparent; font-size: 20px; color: #8c8c8c; }
+    .drawer-bd { padding: 14px 16px; overflow: auto; flex: 1; }
+    .drawer-ft { padding: 10px 16px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; background: #f7f9fc; }
+    .sec { font-weight: 700; margin: 14px 0 8px; padding-left: 8px; border-left: 3px solid var(--primary); color: #0958d9; }
+    .sec:first-child { margin-top: 0; }
+    .kv { display: grid; grid-template-columns: 120px 1fr; gap: 6px 10px; font-size: 12px; }
+    .kv label { color: var(--muted); }
+    .mini { width: 100%; min-width: 0; margin-top: 6px; }
+    .mini th, .mini td { padding: 6px 8px; white-space: normal; border-bottom: 1px solid var(--line); }
+    .toast {
+      position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,.78); color: #fff; padding: 8px 14px; border-radius: 4px;
+      display: none; z-index: 50;
+    }
+    .toast.show { display: block; }
     .hidden { display: none !important; }
+    .modal-mask {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none;
+      align-items: flex-start; justify-content: center; padding: 80px 16px; z-index: 45;
+    }
+    .modal-mask.show { display: flex; }
+    .modal { background: #fff; width: 480px; max-width: 100%; border-radius: 4px; box-shadow: 0 8px 28px rgba(0,0,0,.2); }
+    .modal-hd { padding: 12px 16px; border-bottom: 1px solid var(--line); font-weight: 700; }
+    .modal-bd { padding: 14px 16px; }
+    .modal-ft { padding: 10px 16px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+    @media (max-width: 1200px) {
+      .fg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .more.show { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
   </style>
 </head>
 <body>
@@ -126,220 +272,395 @@
   <div class="topbar">
     <div class="logo">头程系统</div>
     <div class="tab">控制台</div>
+    <div class="tab">主单实际费用</div>
+    <div class="tab">应付明细</div>
     <div class="tab">轨迹配置</div>
-    <div class="tab">船位信息</div>
-    <div class="tab">提单管理</div>
-    <div class="tab">客户管理</div>
-    <div class="tab on">资金占用 <span class="tag-new">新</span></div>
+    <div class="tab on">资金占用 <span class="tag-new">5</span></div>
     <div class="right">
-      <a href="分析-模块导航.html">← 分析导航</a>
+      <a href="../5.0-模块导航.html">← 财务 5.0</a>
+      <a href="../收款/5.0/资金占用管理-完整方案-20261212.md">完整方案</a>
+      <a href="资金占用报表-MVP-PRD-交互稿.html">交互 PRD</a>
+      <a href="费用类型-资金占用规则配置-MVP.html">费用类型规则</a>
+      <a href="../收款/客户管理-中信保合同账期-MVP.html">客户管理（计费策略）</a>
+      <a href="分析-模块导航.html">分析导航</a>
       <span>IT(BT0022)</span>
     </div>
   </div>
-  <div class="main">
-    <div class="crumb">
-      <span>财务</span><span>/</span><span>分析</span><span>/</span><b>资金占用</b>
-      <span class="tag-new">新</span>
-      <span style="margin-left:auto">现网列保留 · 红底列为 CAP-001～004 新增 · 2026-10-14</span>
-    </div>
-    <div class="banner">
-      <b>相对现网新增（标红）：</b>
-      <span class="tag-new">新</span> 应结款基准 / 基准时间 / 应结款日期（CAP-001：运费、海运费按到货；其他费用进规则表，<span class="tag-wait">待确认</span>）；
-      <span class="tag-new">新</span> 整柜除关税按开船时间，关税基准待补（CAP-002 <span class="tag-wait">待确认</span>）；
-      <span class="tag-new">新</span> 实际账期（CAP-003，与结算周期关系 <span class="tag-wait">待确认</span>，本页只占位）；
-      <span class="tag-new">新</span> 资金占用时间费用（CAP-004，公式 / 币种 / 是否进损益 <span class="tag-wait">待确认</span>，不编金额）；
-      <span class="tag-ok">已确认</span> 同一费用最终金额为 0 不进明细（CAP-005）。本演示已排除 2 条金额为 0 的费用。
-    </div>
-    <div class="views">
-      <button type="button" class="on" id="tabDetail">资金占用明细</button>
-      <button type="button" id="tabRule">基准规则 <span class="tag-new">新</span></button>
-    </div>
 
-    <div id="viewDetail">
-      <div class="filter">
+  <div class="body">
+    <aside class="side" aria-label="模块">
+      <div class="ico">业</div>
+      <div class="ico">操</div>
+      <div class="ico">仓</div>
+      <div class="ico on" title="财务 · 分析">析</div>
+      <div class="ico">财</div>
+    </aside>
+
+    <div class="main">
+      <div class="crumb">
+        <span>财务</span><span>/</span><span>分析</span><span>/</span><b>资金占用报表</b>
+        <span style="margin-left:auto;display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px">
+          <span style="color:#8c8c8c">实时出单 / 按月确认</span>
+          <button type="button" class="btn-doc" id="btnFeatDoc">功能说明</button>
+          <button type="button" class="btn-doc" id="btnPointsDoc">交互清单</button>
+          <button type="button" class="btn-doc" id="btnFlowDoc">流程图</button>
+          <a class="btn-doc" href="../收款/5.0/资金占用管理-完整方案-20261212.md" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">完整方案</a>
+        </span>
+      </div>
+
+      <div class="banner">
+        <b>本期升级：</b>
+        ① 全核销实时出单，确认月=操作时间月；② 起算默认到货；③ 提成归属=到货月；④ 提成未发放可改确认方式；⑤ 撤销只打标。
+        现网列不标「5」；红底本期点「5」看说明。口径以
+        <a href="../收款/5.0/资金占用管理-完整方案-20261212.md" style="color:#d46b08">完整方案 MD</a> 为准 ·
+        <a href="资金占用报表-MVP-PRD-交互稿.html" style="color:#d46b08">交互 PRD</a>。
+      </div>
+
+      <div class="filter" id="filterBox">
         <div class="fg">
-          <div class="fi"><label>业务员</label><div class="ctl"><select id="fSales"><option value="">全部</option></select></div></div>
-          <div class="fi"><label>运单号</label><div class="ctl"><input id="fWb" placeholder="请输入运单号" /></div></div>
-          <div class="fi"><label>收货时间</label><div class="ctl range"><input id="fRecv1" type="date" /><span>至</span><input id="fRecv2" type="date" /></div></div>
-          <div class="filter-actions">
-            <button class="btn" type="button" id="btnMore">更多筛选</button>
+          <div class="fi"><label>业务员</label><div class="ctl"><select id="qSales"><option value="">全部</option></select></div></div>
+          <div class="fi"><label>运单号</label><div class="ctl"><input id="qWb" placeholder="请输入运单号" /></div></div>
+          <div class="fi"><label>收款时间</label><div class="ctl range"><input id="qRecv1" type="date" /><span>至</span><input id="qRecv2" type="date" /></div></div>
+          <div class="fi"><label>客户简称</label><div class="ctl"><input id="qCust" placeholder="客户简称" /><button type="button" class="btn" id="btnMultiCust" style="margin-top:4px;height:28px;padding:0 8px;font-size:12px">多选数据查询</button></div></div>
+          <div class="fi"><label>到货时间</label><div class="ctl range"><input id="qDue1" type="date" /><span>至</span><input id="qDue2" type="date" /></div></div>
+          <div class="fi"><label>结算员</label><div class="ctl"><select id="qSettler"><option value="">全部</option></select></div></div>
+          <div class="fi"><label>确认月 <span class="tag-new">5</span></label><div class="ctl"><select id="qConfirm"><option value="">全部</option><option>2026-12</option><option>2027-01</option></select></div></div>
+          <div class="fi"><label>提单号</label><div class="ctl"><input id="qBl" placeholder="提单号" /></div></div>
+          <div class="fi"><label>费用类型</label><div class="ctl"><select id="qFee"><option value="">全部</option><option>运费</option><option>海运费</option><option>拖车费</option><option>关税</option></select></div></div>
+          <div class="fi"><label>整柜/散货 <span class="tag-new">5</span></label><div class="ctl"><select id="qBiz"><option value="">全部</option><option>散货</option><option>整柜</option></select></div></div>
+          <div class="fi"><label>处理方式 <span class="tag-new">5</span></label><div class="ctl"><select id="qHandle"><option value="">全部</option><option>提成扣</option><option>表外成本扣</option><option>部门扣</option><option>不算</option></select></div></div>
+        </div>
+        <div class="filter-actions" id="toolbar">
+          <div class="left" style="flex-wrap:wrap;align-items:center">
             <button class="btn primary" type="button" id="btnQuery">查询数据</button>
-            <button class="btn" type="button" id="btnReset">数据重置</button>
+            <button class="btn" type="button" id="btnExportTop">导出</button>
+            <button type="button" class="btn primary" id="btnBatch" disabled>批量确认</button>
+            <select id="batchHandle" style="height:32px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px">
+              <option value="提成扣">提成扣</option>
+              <option value="表外成本扣">表外成本扣</option>
+              <option value="部门扣">部门扣</option>
+              <option value="不算">不算（金额置 0）</option>
+            </select>
+            <button type="button" class="btn primary" id="btnAll">所有数据</button>
+            <button type="button" class="btn" id="btnDetailTop" disabled>明细</button>
+            <button type="button" class="btn" id="btnRecalcTop" disabled>重算</button>
+            <button type="button" class="btn" id="btnChangeHandleTop" disabled style="display:none">改确认方式</button>
+            <button type="button" class="btn" id="btnDeptDoneTop" disabled style="display:none">线下完成</button>
+            <span style="color:#8c8c8c;font-size:12px" id="toolHint">勾选待处理单后批量确认；点行可选后点明细/重算</span>
           </div>
-          <div class="fi"><label>客户简称</label><div class="ctl"><input id="fCust" placeholder="客户简称" /></div></div>
-          <div class="fi"><label>到期时间</label><div class="ctl range"><input id="fDue1" type="date" /><span>至</span><input id="fDue2" type="date" /></div></div>
-          <div class="fi"><label>结算员</label><div class="ctl"><select id="fSettler"><option value="">全部</option></select></div></div>
-          <div class="more" id="moreBox">
-            <div class="fi"><label>业务类型 <span class="tag-new">新</span></label><div class="ctl"><select id="fBiz"><option value="">全部</option><option>散货</option><option>整柜</option></select></div></div>
-            <div class="fi"><label>应结款基准 <span class="tag-new">新</span></label><div class="ctl"><select id="fBasis"><option value="">全部</option><option>到货时间</option><option>开船时间</option><option>待确认</option></select></div></div>
-            <div class="fi"><label>费用类型</label><div class="ctl"><select id="fFee"><option value="">全部</option><option>运费</option><option>海运费</option><option>拖车费</option><option>关税</option><option>其他费</option></select></div></div>
+          <div class="right">
+            <button class="btn ghost" type="button" id="btnReset">数据重置</button>
           </div>
         </div>
       </div>
-      <div class="toolbar">
-        <button class="btn primary" type="button" id="btnAll">所有数据</button>
-        <button class="btn" type="button" id="btnExport">导出</button>
-      </div>
-      <div class="table-wrap">
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>序号</th>
-                <th>收货预报单号</th>
-                <th>业务员</th>
-                <th>收货时间</th>
-                <th>结算周期（合同账期）</th>
-                <th class="new-col">实际账期 <span class="tag-new">新</span></th>
-                <th>到期时间</th>
-                <th class="new-col">业务类型 <span class="tag-new">新</span></th>
-                <th class="new-col">应结款基准 <span class="tag-new">新</span></th>
-                <th class="new-col">基准时间 <span class="tag-new">新</span></th>
-                <th class="new-col">应结款日期 <span class="tag-new">新</span></th>
-                <th>客户简称</th>
-                <th>运单号</th>
-                <th>客户代码</th>
-                <th>产品代码</th>
-                <th>销售产品</th>
-                <th>客户单号</th>
-                <th>提单号</th>
-                <th>费用编号</th>
-                <th>费用类型</th>
-                <th>币种</th>
-                <th>应收金额</th>
-                <th>汇率</th>
-                <th>应收人民币金额</th>
-                <th>核销金额</th>
-                <th>应收款账号</th>
-                <th>最迟应结款时间</th>
-                <th>资金占用账期</th>
-                <th>资金占用账期日期</th>
-                <th class="new-col">资金占用时间费用 <span class="tag-new">新</span></th>
-                <th>领单时间</th>
-                <th>收货机构</th>
-              </tr>
-            </thead>
-            <tbody id="tbody"></tbody>
-          </table>
-        </div>
-        <div class="pager">
-          <span id="pagerText">共 0 条</span>
-          <span>白底列=现网 · 红底列=本期新增</span>
-        </div>
-      </div>
-    </div>
 
-    <div id="viewRule" class="hidden">
-      <div class="rules">
-        <h3>应结款基准规则 <span class="tag-new">新</span></h3>
-        <p class="note">来自需求清单 CAP-001 / CAP-002 与 9/17 纪要。关税、其他费用、混合费用未书面确认前，明细基准显示「待确认」，应结款日期留空。不在本页编造公式金额。</p>
+      <!-- 状态页签：在筛选 / 操作功能下方 -->
+      <div class="views" id="tabs">
+        <button type="button" class="on" data-tab="pending">待财务处理 <span class="cnt" id="cPend">0</span></button>
+        <button type="button" data-tab="dept">待线下部门扣 <span class="cnt" id="cDept">0</span></button>
+        <button type="button" data-tab="done">已下发 <span class="cnt" id="cDone">0</span></button>
+      </div>
+
+    <div class="table-wrap">
+      <div class="table-scroll">
         <table>
-          <thead>
-            <tr><th>编号</th><th>范围</th><th>费用类型</th><th>应结款时间起点</th><th>状态</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>CAP-001</td><td>散货</td><td>运费、海运费</td><td>到货时间</td><td><span class="tag-wait">待确认</span> 口径已记录，规则表待财务签</td></tr>
-            <tr><td>CAP-001</td><td>散货</td><td>其他费用</td><td>沿用现网其他规则，需落进本表</td><td><span class="tag-wait">待确认</span></td></tr>
-            <tr><td>CAP-002</td><td>整柜</td><td>除关税外</td><td>开船时间</td><td><span class="tag-wait">待确认</span></td></tr>
-            <tr><td>CAP-002</td><td>整柜</td><td>关税</td><td>待书面确认；混合费用如何识别同条</td><td><span class="tag-wait">待确认</span></td></tr>
-          </tbody>
+          <thead id="thead"></thead>
+          <tbody id="tbody"></tbody>
+          <tfoot id="tfoot"></tfoot>
         </table>
-        <h3>新增字段</h3>
-        <table>
-          <thead><tr><th>字段</th><th>说明</th><th>状态</th></tr></thead>
-          <tbody>
-            <tr><td>实际账期</td><td>相对结算周期（合同账期）新增。与应收账期的关系、历史补数未定，列表占位「待确认」。</td><td>CAP-003 <span class="tag-wait">待确认</span></td></tr>
-            <tr><td>应结款基准 / 基准时间 / 应结款日期</td><td>按上表取起点。现网「到期时间」「最迟应结款时间」保留，不替换。</td><td>CAP-001 / 002 <span class="tag-wait">待确认</span></td></tr>
-            <tr><td>资金占用时间费用</td><td>按占用时间计的费用。费用类型、公式、币种、是否进损益/提成未定，列表不展示计算金额。</td><td>CAP-004 <span class="tag-wait">待确认</span></td></tr>
-            <tr><td>金额为 0 排除</td><td>同一费用最终金额为 0 时，不进入本明细，也不进汇总。</td><td>CAP-005 <span class="tag-ok">已确认</span></td></tr>
-          </tbody>
-        </table>
-        <h3>现网列（截图保留，不改名）</h3>
-        <p class="note">序号、收货预报单号、业务员、收货时间、结算周期（合同账期）、到期时间、客户简称、运单号、客户代码、产品代码、销售产品、客户单号、提单号、费用编号、费用类型、币种、应收金额、汇率、应收人民币金额、核销金额、应收款账号、最迟应结款时间、资金占用账期、资金占用账期日期、领单时间、收货机构。筛选与现网一致：业务员、运单号、收货时间、客户简称、到期时间、结算员；工具栏「所有数据 / 导出」。</p>
+      </div>
+      <div class="pager">
+        <span id="pagerText">共 0 条</span>
+        <span>左段=现网截图列 · 红底=5 本期</span>
       </div>
     </div>
   </div>
+  </div>
 </div>
-<div class="toast" id="toast"></div>
-<script>
-var EXCLUDED_ZERO = 2;
-var ROWS = [
-  { forecast:"2509007664", salesman:"李宁", recv:"2025-08-27 13:12:22", recvDay:"2025-08-27", cycle:"月结+30", due:"2025-09-27", dueDay:"2025-09-27", customer:"北京鑫宇博洋", wb:"TEX000002722", custCode:"PK-1490", prod:"TEX000002722", product:"美森MAX舱", custNo:"ICBU000005034387", bl:"AL12SFC000277-TJ2507290209", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:-2595, rate:1, rmb:-2595, wo:-2595, bank:"2663047248@qq.com", lastDue:"2025-11-30 23:59:59", occ:0, occDate:"2025-11-30", pickup:"2025-10-17 13:22:32", org:"义乌总仓", settler:"陈敏", biz:"散货", basis:"到货时间", basisAt:"2025-08-28", dueNew:"2025-09-28" },
-  { forecast:"2509007664", salesman:"李可", recv:"2025-08-27 13:12:22", recvDay:"2025-08-27", cycle:"月结+30", due:"2025-09-27", dueDay:"2025-09-27", customer:"北京鑫宇博洋", wb:"TEX000002722", custCode:"PK-1450", prod:"TEX000002722", product:"美森MAX舱", custNo:"ICBU000005034387", bl:"AL12SFC000277-TJ2507290209", feeNo:"A02", feeType:"运费", ccy:"CNY", amt:2595, rate:1, rmb:2595, wo:2595, bank:"2663047248@qq.com", lastDue:"2025-08-30 23:59:59", occ:0, occDate:"2025-08-30", pickup:"2025-07-19 11:27:19", org:"义乌总仓", settler:"陈敏", biz:"散货", basis:"到货时间", basisAt:"2025-08-28", dueNew:"2025-09-28" },
-  { forecast:"NZD251014141304647", salesman:"王莉", recv:"2026-10-14 14:13:27", recvDay:"2026-10-14", cycle:"现结", due:"2026-10-15", dueDay:"2026-10-15", customer:"红一木头", wb:"TXA168", custCode:"PK-1267", prod:"TXA168", product:"中美快船", custNo:"ICBU00001314179", bl:"1ZJ2WRDR0313371406", feeNo:"A82", feeType:"拖车费", ccy:"CNY", amt:-0.5, rate:1, rmb:-0.5, wo:-0.5, bank:"1649461023", lastDue:"2026-10-14 22:59:59", occ:0, occDate:"2026-10-14", pickup:"2026-10-14 13:13:17", org:"义乌总仓", settler:"陈敏", biz:"散货", basis:"待确认", basisAt:"—", dueNew:"—" },
-  { forecast:"2610000814", salesman:"刘伟楠", recv:"2026-10-13 10:34:15", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-13", dueDay:"2026-10-13", customer:"红一木头", wb:"TXA168", custCode:"PK-1267", prod:"TXA168", product:"中美快船", custNo:"ICBU00001314179", bl:"1ZJ2WRDR0313371406", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:1006.8, rate:1, rmb:1006.8, wo:1006.8, bank:"1649461023", lastDue:"2026-10-13 23:59:59", occ:1, occDate:"2026-10-14", pickup:"2026-10-14 09:22:17", org:"义乌总仓", settler:"陈敏", biz:"散货", basis:"到货时间", basisAt:"2026-10-13", dueNew:"2026-10-13" },
-  { forecast:"NZD2510131732560", salesman:"黄小根", recv:"2026-10-13 13:17:25", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-13", dueDay:"2026-10-13", customer:"亿达高货", wb:"10002978", custCode:"SZDP", prod:"10002978", product:"欧洲空派-DP", custNo:"ICBU0000131324", bl:"HU2AHYU-1012-1", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:1780, rate:1, rmb:1780, wo:1780, bank:"2663047248@qq.com", lastDue:"2026-10-14 23:59:59", occ:0, occDate:"2026-10-14", pickup:"2026-10-14 18:25:33", org:"义乌总仓", settler:"陈敏", biz:"散货", basis:"到货时间", basisAt:"2026-10-13", dueNew:"2026-10-13" },
-  { forecast:"2610000544", salesman:"张3静", recv:"2026-10-13 16:03:52", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-16", dueDay:"2026-10-16", customer:"花边品质", wb:"100139999", custCode:"M0721", prod:"100139999", product:"科·阿联酋FBA", custNo:"ICBU00001311327", bl:"15054440502408", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:3683, rate:1, rmb:3683, wo:3683, bank:"2663047248@qq.com", lastDue:"2026-10-13 23:59:59", occ:1, occDate:"2026-10-14", pickup:"2026-10-14 11:27:24", org:"义乌总仓", settler:"陈敏", biz:"散货", basis:"到货时间", basisAt:"2026-10-14", dueNew:"2026-10-14" },
-  { forecast:"2610130731311", salesman:"吴凯", recv:"2026-10-13 17:48:58", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-16", dueDay:"2026-10-16", customer:"利欧罗科技", wb:"TXG81543", custCode:"6761", prod:"TXG81543", product:"上海FBA-Z行IP", custNo:"ICBU0000131305", bl:"1ZJ2901FB0209300301", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:901, rate:1, rmb:901, wo:901, bank:"578902803510035", lastDue:"2026-10-13 23:59:59", occ:1, occDate:"2026-10-15", pickup:"2026-10-15 17:48:58", org:"深圳福永", settler:"周倩", biz:"散货", basis:"到货时间", basisAt:"2026-10-13", dueNew:"2026-10-13" },
-  { forecast:"2610003796", salesman:"叶明朗", recv:"2026-10-13 22:43:42", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-13", dueDay:"2026-10-13", customer:"福建有货", wb:"TX07704", custCode:"PK2019", prod:"TX07704", product:"EXX-FBA卡东特价", custNo:"ICBU00001313032", bl:"878023528710", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:200, rate:1, rmb:200, wo:200, bank:"1649461023", lastDue:"2026-10-14 23:59:59", occ:1, occDate:"2026-10-14", pickup:"2026-10-14 19:02:52", org:"义乌总仓", settler:"陈敏", biz:"散货", basis:"到货时间", basisAt:"2026-10-13", dueNew:"2026-10-13" },
-  { forecast:"TXZG26091001", salesman:"周航", recv:"2026-09-02 09:18:00", recvDay:"2026-09-02", cycle:"开船结+30", due:"2026-10-08", dueDay:"2026-10-08", customer:"福建有货", wb:"TXZG26091001", custCode:"FCL-0901", prod:"TXZG26091001", product:"整柜美西", custNo:"FCL-CUST-0901", bl:"COSU7788123", feeNo:"A01", feeType:"海运费", ccy:"USD", amt:3200, rate:7.12, rmb:22784, wo:0, bank:"—", lastDue:"2026-10-08 23:59:59", occ:12, occDate:"2026-10-14", pickup:"2026-09-08 16:00:00", org:"宁波", settler:"周倩", biz:"整柜", basis:"开船时间", basisAt:"2026-09-08", dueNew:"2026-10-08" },
-  { forecast:"TXZG26091001", salesman:"周航", recv:"2026-09-02 09:18:00", recvDay:"2026-09-02", cycle:"开船结+30", due:"2026-10-08", dueDay:"2026-10-08", customer:"福建有货", wb:"TXZG26091001", custCode:"FCL-0901", prod:"TXZG26091001", product:"整柜美西", custNo:"FCL-CUST-0901", bl:"COSU7788123", feeNo:"A66", feeType:"关税", ccy:"USD", amt:860, rate:7.12, rmb:6123.2, wo:0, bank:"—", lastDue:"2026-10-08 23:59:59", occ:12, occDate:"2026-10-14", pickup:"2026-09-08 16:00:00", org:"宁波", settler:"周倩", biz:"整柜", basis:"待确认", basisAt:"—", dueNew:"—" }
-];
 
-function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;" })[c]; }); }
-function money(n) {
-  var abs = Math.abs(n);
-  var digits = abs % 1 ? 1 : 0;
-  if (Math.round(abs * 100) % 100 !== 0 && abs % 1) digits = 2;
-  var t = abs.toLocaleString("zh-CN", { minimumFractionDigits: digits, maximumFractionDigits: 2 });
-  return (n < 0 ? "-" : "") + t;
+<div class="mask" id="drawerMask">
+  <div class="drawer">
+    <div class="drawer-hd">
+      <span>计算明细</span>
+      <button type="button" class="x" id="btnCloseDrawer">×</button>
+    </div>
+    <div class="drawer-bd" id="drawerBody"></div>
+    <div class="drawer-ft">
+      <button type="button" class="btn" id="btnRecalc">重算</button>
+      <button type="button" class="btn primary" id="btnCloseDrawer2">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="confirmMask">
+  <div class="modal">
+    <div class="modal-hd">批量确认</div>
+    <div class="modal-bd" id="confirmBody"></div>
+    <div class="modal-ft">
+      <button type="button" class="btn" id="btnCancelConfirm">取消</button>
+      <button type="button" class="btn primary" id="btnDoConfirm">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask-doc" id="docMask">
+  <div class="modal-doc">
+    <div class="hd">
+      <h3 id="docTitle">功能说明</h3>
+      <button type="button" class="btn" id="btnDocClose">关闭</button>
+    </div>
+    <div class="bd" id="docBody"></div>
+    <div class="ft"><button type="button" class="btn primary" id="btnDocOk">关闭</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="tip-pop" id="tipPop" role="dialog" aria-live="polite"></div>
+
+<script>
+var TAB = "pending";
+var DRAWER_ID = null;
+var SELECTED_ID = null;
+var CONFIRM_MONTH = "2027-01";
+
+/** 演示：仅含已全核销可出单 / 待补；未全核销不进入。含原报表字段 + 本期管理字段 */
+var ROWS = [
+  { id:"F-1001", forecast:"2610000814", salesman:"刘伟楠", recv:"2026-10-13 10:34:15", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-13", dueDay:"2026-10-13", customer:"红一木头", wb:"TXA168", custCode:"PK-1267", prod:"TXA168", product:"中美快船", custNo:"ICBU00001314179", bl:"1ZJ2WRDR0313371406", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:1006.8, rate:1, rmb:1006.8, wo:1006.8, principal:1006.8, bank:"1649461023", lastDue:"2026-10-13 23:59:59", occDate:"2026-10-14", pickup:"2026-10-14 09:22:17", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-10-13", t0Src:"到货时间", d:"2026-10-13", t1:"2026-10-14", over:1, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-12", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:true, revokeAt:"2026-12-28 10:12",
+    writes:[{ at:"2026-10-14 09:22", amt:1006.8, note:"银行水单核销（其后已撤销）" }] },
+  { id:"F-1002", forecast:"NZD2510131732560", salesman:"黄小根", recv:"2026-10-13 13:17:25", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-13", dueDay:"2026-10-13", customer:"亿达高货", wb:"10002978", custCode:"SZDP", prod:"10002978", product:"欧洲空派-DP", custNo:"ICBU0000131324", bl:"HU2AHYU-1012-1", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:1780, rate:1, rmb:1780, wo:1780, principal:1780, bank:"2663047248@qq.com", lastDue:"2026-10-14 23:59:59", occDate:"2026-12-22", pickup:"2026-10-14 18:25:33", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-10-13", t0Src:"到货时间", d:"2026-10-13", t1:"2026-12-22", over:70, strategy:"德邦分段策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-20", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:false,
+    writes:[{ at:"2026-11-01 10:00", amt:1000, note:"部分核销" },{ at:"2026-12-22 16:40", amt:780, note:"尾款核销·全核销完成" }] },
+  { id:"F-1003", forecast:"2610000544", salesman:"张3静", recv:"2026-10-13 16:03:52", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-16", dueDay:"2026-10-16", customer:"花边品质", wb:"100139999", custCode:"M0721", prod:"100139999", product:"科·阿联酋FBA", custNo:"ICBU00001311327", bl:"15054440502408", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:3683, rate:1, rmb:3683, wo:3683, principal:3683, bank:"2663047248@qq.com", lastDue:"2026-10-13 23:59:59", occDate:"2026-12-15", pickup:"2026-10-14 11:27:24", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-10-14", t0Src:"到货时间", d:"2026-10-14", t1:"2026-12-15", over:62, strategy:"标准策略", free:15, cap:45, rate1:3, rate2:6, signAt:"2026-10-18", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:false,
+    writes:[{ at:"2026-12-15 11:20", amt:3683, note:"全额核销" }] },
+  { id:"F-1004", forecast:"2610130731311", salesman:"吴凯", recv:"2026-10-13 17:48:58", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-16", dueDay:"2026-10-16", customer:"利欧罗科技", wb:"TXG81543", custCode:"6761", prod:"TXG81543", product:"上海FBA-Z行IP", custNo:"ICBU0000131305", bl:"1ZJ2901FB0209300301", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:901, rate:1, rmb:901, wo:901, principal:901, bank:"578902803510035", lastDue:"2026-10-13 23:59:59", occDate:"2026-12-20", pickup:"2026-10-15 17:48:58", org:"深圳福永", settler:"周倩", biz:"散货", delivery:"—", t0:"2026-10-13", t0Src:"到货时间", d:"2026-10-13", t1:"2026-12-20", over:68, strategy:"不计费", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-16", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:false,
+    writes:[{ at:"2026-12-20 09:00", amt:901, note:"全额核销" }] },
+  { id:"F-1005", forecast:"TXZG26091001", salesman:"周航", recv:"2026-09-02 09:18:00", recvDay:"2026-09-02", cycle:"开船结+30", due:"2026-10-08", dueDay:"2026-10-08", customer:"福建有货", wb:"TXZG26091001", custCode:"FCL-0901", prod:"TXZG26091001", product:"整柜美西", custNo:"FCL-CUST-0901", bl:"COSU7788123", feeNo:"A01", feeType:"海运费", ccy:"USD", amt:3200, rate:7.12, rmb:22784, wo:22784, principal:22784, bank:"—", lastDue:"2026-10-08 23:59:59", occDate:"2026-12-10", pickup:"2026-09-08 16:00:00", org:"宁波", settler:"周倩", biz:"整柜", delivery:"整柜直送", t0:"2026-09-08", t0Src:"开船时间", d:"2026-10-08", t1:"2026-12-10", over:63, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-05", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:false,
+    writes:[{ at:"2026-12-10 14:00", amt:22784, note:"美金账单·核销人民币" }] },
+  { id:"F-1006", forecast:"2610003796", salesman:"叶明朗", recv:"2026-10-13 22:43:42", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-13", dueDay:"2026-10-13", customer:"福建有货", wb:"TX07704", custCode:"PK2019", prod:"TX07704", product:"EXX-FBA卡东特价", custNo:"ICBU00001313032", bl:"878023528710", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:200, rate:1, rmb:200, wo:200, principal:200, bank:"1649461023", lastDue:"2026-10-14 23:59:59", occDate:"2026-11-20", pickup:"2026-10-14 19:02:52", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-10-13", t0Src:"到货时间", d:"2026-10-13", t1:"2026-11-20", over:38, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-14", signMonth:"2026-10", status:"done", handle:"提成扣", confirmMonth:"2026-12", reason:"", revoked:false, commPaid:false, payoutMonth:"2026-10",
+    writes:[{ at:"2026-11-20 10:00", amt:200, note:"全额核销" }] },
+  { id:"F-1007", forecast:"2509007664", salesman:"李可", recv:"2025-08-27 13:12:22", recvDay:"2025-08-27", cycle:"月结+30", due:"2025-09-27", dueDay:"2025-09-27", customer:"北京鑫宇博洋", wb:"TEX000002722", custCode:"PK-1490", prod:"TEX000002722", product:"美森MAX舱", custNo:"ICBU000005034387", bl:"AL12SFC000277", feeNo:"A02", feeType:"运费", ccy:"CNY", amt:2595, rate:1, rmb:2595, wo:2595, principal:2595, bank:"2663047248@qq.com", lastDue:"2025-08-30 23:59:59", occDate:"2025-12-30", pickup:"2025-07-19 11:27:19", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2025-08-28", t0Src:"到货时间", d:"2025-09-27", t1:"2025-12-30", over:94, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2025-09-10", signMonth:"2025-09", status:"dept", handle:"部门扣", confirmMonth:"2026-12", reason:"大客户协商", revoked:false, commPaid:false, payoutMonth:"2025-09",
+    writes:[{ at:"2025-12-30 18:00", amt:2595, note:"全额核销" }] },
+  { id:"F-1008", forecast:"2610004102", salesman:"王莉", recv:"2026-09-20 11:02:10", recvDay:"2026-09-20", cycle:"现结", due:"2026-09-20", dueDay:"2026-09-20", customer:"红一木头", wb:"TXA201", custCode:"PK-1267", prod:"TXA201", product:"中美快船", custNo:"ICBU00001314179", bl:"1ZPAID0001", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:880, rate:1, rmb:880, wo:880, principal:880, bank:"1649461023", lastDue:"2026-09-20 23:59:59", occDate:"2026-11-05", pickup:"2026-09-21 09:10:00", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-09-20", t0Src:"到货时间", d:"2026-09-20", t1:"2026-11-05", over:46, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-09-22", signMonth:"2026-09", status:"done", handle:"表外成本扣", confirmMonth:"2026-11", reason:"", revoked:false, commPaid:true, payoutMonth:"2026-09",
+    writes:[{ at:"2026-11-05 15:00", amt:880, note:"全额核销" }] },
+  { id:"F-2001", forecast:"TXZG26091001", salesman:"周航", recv:"2026-09-02 09:18:00", recvDay:"2026-09-02", cycle:"开船结+30", due:"2026-10-08", dueDay:"2026-10-08", customer:"福建有货", wb:"TXZG26091001", custCode:"FCL-0901", prod:"TXZG26091001", product:"整柜美西", custNo:"FCL-CUST-0901", bl:"COSU7788123", feeNo:"A66", feeType:"关税", ccy:"USD", amt:860, rate:7.12, rmb:6123.2, wo:6123.2, principal:6123.2, bank:"—", lastDue:"2026-10-08 23:59:59", occDate:"2026-12-10", pickup:"2026-09-08 16:00:00", org:"宁波", settler:"周倩", biz:"整柜", delivery:"卡派", t0:"—", t0Src:"待配置", d:"—", t1:"2026-12-10", over:null, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-05", signMonth:"2026-10", status:"miss", handle:"", confirmMonth:"", reason:"缺起算时间（关税规则待配）", miss:"缺起算时间", revoked:false,
+    writes:[{ at:"2026-12-10 14:05", amt:6123.2, note:"已全核销·待补起算" }] },
+  { id:"F-2002", forecast:"NZD-NOSIGN", salesman:"王莉", recv:"2026-10-14 14:13:27", recvDay:"2026-10-14", cycle:"现结", due:"2026-10-15", dueDay:"2026-10-15", customer:"红一木头", wb:"TX-NOSIGN", custCode:"PK-1267", prod:"TX-NOSIGN", product:"中美快船", custNo:"ICBU00001314179", bl:"POD-MISS-01", feeNo:"A82", feeType:"拖车费", ccy:"CNY", amt:120, rate:1, rmb:120, wo:120, principal:120, bank:"1649461023", lastDue:"2026-10-14 22:59:59", occDate:"2026-11-01", pickup:"2026-10-14 13:13:17", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"—", t0Src:"待配置", d:"—", t1:"2026-11-01", over:null, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"—", signMonth:"—", status:"miss", handle:"", confirmMonth:"", reason:"缺到货时间，无法定起算与提成归属月", miss:"缺到货时间", revoked:false,
+    writes:[{ at:"2026-11-01 12:00", amt:120, note:"全额核销" }] }
+];
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;" })[c];
+  });
 }
-function fillSelect(id, key) {
-  var set = {};
-  ROWS.forEach(function (r) { set[r[key]] = 1; });
-  var html = '<option value="">全部</option>';
-  Object.keys(set).forEach(function (k) { html += "<option>" + esc(k) + "</option>"; });
-  document.getElementById(id).innerHTML = html;
+function money(n) {
+  if (n == null || isNaN(n)) return "—";
+  return Number(n).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function toast(msg) {
+  var el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function () { el.classList.remove("show"); }, 1800);
+}
+function calcOccFee(r) {
+  var amount = Number(r.principal) || 0;
+  var days = Number(r.over) || 0;
+  var free = r.free != null ? Number(r.free) : 30;
+  var cap = r.cap != null ? Number(r.cap) : 60;
+  var r1 = (r.rate1 != null ? Number(r.rate1) : 4) / 100;
+  var r2 = (r.rate2 != null ? Number(r.rate2) : 8) / 100;
+  if (r.strategy === "不计费") return 0;
+  if (amount <= 0 || days <= 0 || days <= free) return 0;
+  if (r.strategy === "德邦分段策略") {
+    if (days <= cap) return Math.round(amount * days / 365 * r1 * 100) / 100;
+    return Math.round(amount * (cap / 365 * r1 + (days - cap) / 365 * r2) * 100) / 100;
+  }
+  if (days <= cap) return Math.round(amount * days / 365 * r1 * 100) / 100;
+  return Math.round(amount * days / 365 * r2 * 100) / 100;
+}
+function feeTip(r) {
+  if (r.status === "miss") return r.miss || r.reason || "";
+  if (r.strategy === "不计费") return "不计费 · 0";
+  if (r.handle === "不算") return "处理方式=不算 · 占用金额置 0（原始公式仍可追溯）";
+  var free = r.free != null ? r.free : 30;
+  var cap = r.cap != null ? r.cap : 60;
+  var p = money(r.principal);
+  if (r.over == null) return "缺占用天数，无法计费";
+  if (r.over <= free) return "本金 " + p + " · 占用 " + r.over + " 天 ≤ 免计 " + free + " 天 → 0";
+  if (r.strategy === "德邦分段策略" && r.over > cap) {
+    return "本金 " + p + " × [" + cap + "÷365×" + r.rate1 + "% + (" + r.over + "−" + cap + ")÷365×" + r.rate2 + "%]";
+  }
+  if (r.over > cap) return "本金 " + p + " × " + r.over + "÷365×" + r.rate2 + "%（超档按全部天数）";
+  return "本金 " + p + " × " + r.over + "÷365×" + r.rate1 + "%";
+}
+function q(tip) {
+  /* 点击弹出公式；title 仅作兜底（部分环境悬停不显示） */
+  return '<span class="q" data-tip="' + esc(tip) + '" title="点击查看公式">?</span>';
+}
+function showTip(el) {
+  var tip = el && el.getAttribute("data-tip");
+  if (!tip) return;
+  var pop = document.getElementById("tipPop");
+  pop.innerHTML = "<b>计算公式</b>" + tip;
+  pop.classList.add("show");
+  var r = el.getBoundingClientRect();
+  var left = Math.min(r.left, window.innerWidth - 440);
+  var top = r.bottom + 8;
+  if (top + 120 > window.innerHeight) top = Math.max(8, r.top - 8 - 120);
+  pop.style.left = Math.max(8, left) + "px";
+  pop.style.top = top + "px";
+}
+function hideTip() {
+  document.getElementById("tipPop").classList.remove("show");
+}
+var TIP_D = "应结款日期 D = 基准时间 T0 + 实际账期（合同账期；月结封顶 +30）";
+var TIP_PAY = "收款时间：本页仅全核销后才准入，故占用天数终点直接取本列，不再单列「全核销完成 T1」。";
+var TIP_OVER = "资金占用时间（天）= max(0, 收款时间 − 应结款日期 D)，按自然日。收款时间即占用终点（本页已是全核销单）。";
+var TIP_OCC_DATE = "现网无独立「资金占用账期日期」列；占用天数见「资金占用时间」";
+var TIP_RMB = "应收人民币金额 = 应收金额 × 汇率";
+var TIP_FEE = "本金取最终核销人民币。标准：≤免计天不计；免计后≤档内 ×天数÷365×档内%；超档按全部天数×超档%。德邦：档内段×档内% + 超出段×超档%。分母固定 365。";
+ROWS.forEach(function (r) {
+  if (!r.payAt && r.writes && r.writes.length) {
+    r.payAt = r.writes[r.writes.length - 1].at;
+  }
+  if (!r.payAt && r.t1 && r.t1 !== "—") r.payAt = r.t1;
+  r.payDay = r.payAt ? String(r.payAt).slice(0, 10) : "";
+  /* 到货时间：基准为到货则用 T0，否则用提货/到仓 pickup */
+  if (r.t0 && r.t0 !== "—" && r.t0Src === "到货时间") r.arriveAt = r.t0;
+  else if (r.pickup) r.arriveAt = r.pickup;
+  else if (r.t0 && r.t0 !== "—") r.arriveAt = r.t0;
+  r.arriveDay = r.arriveAt && r.arriveAt !== "—" ? String(r.arriveAt).slice(0, 10) : "";
+  if (r.status !== "miss" && r.over != null) r.occFee = calcOccFee(r);
+  if (r.handle === "不算") r.occFee = 0;
+});
+
+function strategyTag(name) {
+  var cls = name === "德邦分段策略" ? "t-dp" : name === "不计费" ? "t-off" : "t-std";
+  return '<span class="tag ' + cls + '">' + esc(name) + "</span>";
+}
+function statusTag(r) {
+  if (r.status === "miss") return '<span class="tag t-miss">待补</span>';
+  if (r.status === "pending") return '<span class="tag t-pend">待财务处理</span>';
+  if (r.status === "dept") return '<span class="tag t-dept">待线下部门扣</span>';
+  if (r.handle === "不算") return '<span class="tag t-zero">不算 · 0</span>';
+  if (r.handle === "部门扣") return '<span class="tag t-done">部门扣·已下发</span>';
+  return '<span class="tag t-done">' + esc(r.handle || "已下发") + "</span>";
+}
+function revokeMark(r) {
+  if (!r.revoked) return "";
+  return ' <span class="mk danger" title="' + esc(r.revokeAt || "") + '">核销已撤销</span>';
+}
+
+function fillFilters() {
+  var sales = {}, settlers = {};
+  ROWS.forEach(function (r) {
+    sales[r.salesman] = 1;
+    settlers[r.settler] = 1;
+  });
+  document.getElementById("qSales").innerHTML = '<option value="">全部</option>' +
+    Object.keys(sales).sort().map(function (k) { return "<option>" + esc(k) + "</option>"; }).join("");
+  document.getElementById("qSettler").innerHTML = '<option value="">全部</option>' +
+    Object.keys(settlers).sort().map(function (k) { return "<option>" + esc(k) + "</option>"; }).join("");
+}
+
+function tabRows() {
+  if (TAB === "pending") return ROWS.filter(function (r) { return r.status === "pending"; });
+  if (TAB === "dept") return ROWS.filter(function (r) { return r.status === "dept"; });
+  if (TAB === "done") return ROWS.filter(function (r) { return r.status === "done"; });
+  return ROWS.filter(function (r) { return r.status === "pending"; });
 }
 function inRange(day, a, b) {
+  if (!day || day === "—") return !(a || b);
   if (a && day < a) return false;
   if (b && day > b) return false;
   return true;
 }
 function filtered() {
-  var sales = document.getElementById("fSales").value;
-  var wb = document.getElementById("fWb").value.trim();
-  var cust = document.getElementById("fCust").value.trim();
-  var settler = document.getElementById("fSettler").value;
-  var biz = document.getElementById("fBiz").value;
-  var basis = document.getElementById("fBasis").value;
-  var fee = document.getElementById("fFee").value;
-  var r1 = document.getElementById("fRecv1").value;
-  var r2 = document.getElementById("fRecv2").value;
-  var d1 = document.getElementById("fDue1").value;
-  var d2 = document.getElementById("fDue2").value;
-  return ROWS.filter(function (r) {
-    if (r.rmb === 0) return false;
-    if (sales && r.salesman !== sales) return false;
+  var list = tabRows();
+  var confirm = document.getElementById("qConfirm").value;
+  var wb = document.getElementById("qWb").value.trim();
+  var bl = document.getElementById("qBl").value.trim();
+  var cust = document.getElementById("qCust").value.trim();
+  var sales = document.getElementById("qSales").value;
+  var settler = document.getElementById("qSettler").value;
+  var fee = document.getElementById("qFee").value;
+  var biz = document.getElementById("qBiz").value;
+  var handle = document.getElementById("qHandle").value;
+  var r1 = document.getElementById("qRecv1").value;
+  var r2 = document.getElementById("qRecv2").value;
+  var d1 = document.getElementById("qDue1").value;
+  var d2 = document.getElementById("qDue2").value;
+  return list.filter(function (r) {
+    if (confirm && TAB !== "pending" && r.confirmMonth !== confirm) return false;
     if (wb && r.wb.indexOf(wb) < 0) return false;
+    if (bl && r.bl.indexOf(bl) < 0) return false;
     if (cust && r.customer.indexOf(cust) < 0) return false;
+    if (sales && r.salesman !== sales) return false;
     if (settler && r.settler !== settler) return false;
-    if (biz && r.biz !== biz) return false;
-    if (basis && r.basis !== basis) return false;
     if (fee && r.feeType !== fee) return false;
-    if (!inRange(r.recvDay, r1, r2)) return false;
-    if (!inRange(r.dueDay, d1, d2)) return false;
+    if (biz && r.biz !== biz) return false;
+    if (handle && r.handle !== handle) return false;
+    if (!inRange(r.payDay, r1, r2)) return false; /* 收款时间 */
+    if (!inRange(r.arriveDay, d1, d2)) return false; /* 到货时间 */
     return true;
   });
 }
-function render() {
+
+function updateCounts() {
+  document.getElementById("cPend").textContent = ROWS.filter(function (r) { return r.status === "pending"; }).length;
+  document.getElementById("cDept").textContent = ROWS.filter(function (r) { return r.status === "dept"; }).length;
+  document.getElementById("cDone").textContent = ROWS.filter(function (r) { return r.status === "done"; }).length;
+}
+
+function renderList() {
+  document.getElementById("filterBox").classList.remove("hidden");
+  var showCheck = TAB === "pending" || TAB === "dept";
+  var showBatch = TAB === "pending";
+  document.getElementById("btnBatch").style.display = showBatch ? "" : "none";
+  document.getElementById("batchHandle").style.display = showBatch ? "" : "none";
+  document.getElementById("toolHint").style.display = showCheck ? "" : "none";
+  document.getElementById("toolHint").textContent = TAB === "pending"
+    ? "全核销已实时出单 · 勾选后批量确认；确认月=操作时间所在自然月"
+    : TAB === "dept" ? "勾选后点「线下完成」→ 已下发；提成未发放可「改确认方式」"
+    : "提成未发放可改确认方式；已发放不可改；点重算才更新金额";
+
+  document.getElementById("thead").innerHTML =
+    "<tr>" +
+    (showCheck ? "<th style=\"width:36px\"><input type=\"checkbox\" id=\"chkAll\" /></th>" : "") +
+    "<th>序号</th>" +
+    /* 现网 1:1（截图） */
+    "<th>收货预报单号</th><th>收款时间 " + q(TIP_PAY) + "</th><th>业务员</th><th>实际账期</th><th>到货时间</th>" +
+    "<th>客户简称</th><th>运单号</th><th>客户代码</th><th>产品代码</th><th>销售产品</th><th>客户单号</th><th>提单号</th>" +
+    "<th>费用编号</th><th>费用类型</th><th>币种</th><th>应收金额</th><th>汇率</th>" +
+    "<th>应收人民币金额 " + q(TIP_RMB) + "</th><th>核销金额</th>" +
+    "<th>收款银行账号</th><th>最后应结款时间</th>" +
+    "<th>资金占用时间 " + q(TIP_OVER) + "</th>" +
+    "<th>收货机构</th><th>结算员</th>" +
+    /* 本期（红底 · 标 5）；有公式的列保留「?」；全核销完成 T1 已并入收款时间，列表不单列 */
+    "<th class=\"new\">配送模式 <span class=\"mk v5\">5</span></th>" +
+    "<th class=\"new\">应结款基准 <span class=\"mk v5\">5</span></th>" +
+    "<th class=\"new\">基准时间 T0 <span class=\"mk v5\">5</span></th>" +
+    "<th class=\"new\">应结款日期 D " + q(TIP_D) + " <span class=\"mk v5\">5</span></th>" +
+    "<th class=\"new\">资金占用费用 " + q(TIP_FEE) + " <span class=\"mk v5\">5</span></th>" +
+    "<th class=\"new\">计费策略 <span class=\"mk v5\">5</span></th>" +
+    "<th class=\"new\">确认月 <span class=\"mk v5\">5</span></th>" +
+    "<th class=\"new\">处理方式 <span class=\"mk v5\">5</span></th>" +
+    "<th class=\"new\">状态 <span class=\"mk v5\">5</span></th></tr>";
+
   var list = filtered();
-  var html = list.map(function (r, i) {
-    var pend = r.basis === "待确认" ? " pending" : "";
-    var amtCls = r.amt < 0 ? "num neg" : "num";
-    var woCls = r.wo < 0 ? "num neg" : "num";
-    return "<tr class=\"" + pend + "\">" +
+  if (SELECTED_ID && !list.some(function (r) { return r.id === SELECTED_ID; })) SELECTED_ID = null;
+  document.getElementById("tbody").innerHTML = list.map(function (r, i) {
+    var feeShow = r.handle === "不算" ? 0 : r.occFee;
+    var amtCls = r.amt < 0 ? "num" : "num";
+    var sel = r.id === SELECTED_ID ? " selected" : "";
+    return "<tr class=\"" + sel.trim() + "\" data-id=\"" + esc(r.id) + "\">" +
+      (showCheck ? "<td><input type=\"checkbox\" class=\"row-chk\" value=\"" + esc(r.id) + "\" /></td>" : "") +
       "<td>" + (i + 1) + "</td>" +
       "<td class=\"mono\">" + esc(r.forecast) + "</td>" +
+      "<td>" + esc(r.payAt || "—") + "</td>" +
       "<td>" + esc(r.salesman) + "</td>" +
-      "<td>" + esc(r.recv) + "</td>" +
       "<td>" + esc(r.cycle) + "</td>" +
-      "<td class=\"new-col\">待确认</td>" +
-      "<td>" + esc(r.due) + "</td>" +
-      "<td class=\"new-col\">" + esc(r.biz) + "</td>" +
-      "<td class=\"new-col basis\">" + esc(r.basis) + "</td>" +
-      "<td class=\"new-col\">" + esc(r.basisAt) + "</td>" +
-      "<td class=\"new-col\">" + esc(r.dueNew) + "</td>" +
+      "<td>" + esc(r.arriveAt || "—") + "</td>" +
       "<td>" + esc(r.customer) + "</td>" +
       "<td class=\"mono\">" + esc(r.wb) + "</td>" +
       "<td>" + esc(r.custCode) + "</td>" +
@@ -349,60 +670,449 @@ function render() {
       "<td class=\"mono\">" + esc(r.bl) + "</td>" +
       "<td>" + esc(r.feeNo) + "</td>" +
       "<td>" + esc(r.feeType) + "</td>" +
-      "<td>" + esc(r.ccy) + "</td>" +
+      "<td>" + esc(r.ccy) + (r.ccy !== "CNY" ? " <span class=\"mk off\">→CNY</span>" : "") + "</td>" +
       "<td class=\"" + amtCls + "\">" + money(r.amt) + "</td>" +
       "<td class=\"num\">" + r.rate + "</td>" +
-      "<td class=\"" + amtCls + "\">" + money(r.rmb) + "</td>" +
-      "<td class=\"" + woCls + "\">" + money(r.wo) + "</td>" +
+      "<td class=\"num\">" + money(r.rmb) + "</td>" +
+      "<td class=\"num\">" + money(r.wo) + "</td>" +
       "<td>" + esc(r.bank) + "</td>" +
       "<td>" + esc(r.lastDue) + "</td>" +
-      "<td class=\"num\">" + r.occ + "</td>" +
-      "<td>" + esc(r.occDate) + "</td>" +
-      "<td class=\"new-col\">公式待定</td>" +
-      "<td>" + esc(r.pickup) + "</td>" +
-      "<td>" + esc(r.org) + "</td></tr>";
-  }).join("");
-  document.getElementById("tbody").innerHTML = html || "<tr><td colspan=\"32\" style=\"text-align:center;color:#8c8c8c;padding:28px\">无数据</td></tr>";
-  document.getElementById("pagerText").textContent = "共 " + list.length + " 条 · 已排除金额为 0 的费用 " + EXCLUDED_ZERO + " 条（CAP-005）";
-}
-function toast(msg) {
-  var el = document.getElementById("toast");
-  el.textContent = msg;
-  el.classList.add("show");
-  clearTimeout(toast._t);
-  toast._t = setTimeout(function () { el.classList.remove("show"); }, 1600);
-}
-function reset() {
-  ["fWb","fCust","fRecv1","fRecv2","fDue1","fDue2"].forEach(function (id) {
-    document.getElementById(id).value = "";
+      "<td class=\"num\">" + (r.over == null ? "—" : r.over) + "</td>" +
+      "<td>" + esc(r.org) + "</td>" +
+      "<td>" + esc(r.settler) + "</td>" +
+      "<td class=\"new\">" + esc(r.delivery || "—") + "</td>" +
+      "<td class=\"new\">" + esc(r.t0Src) + "</td>" +
+      "<td class=\"new\">" + esc(r.t0) + "</td>" +
+      "<td class=\"new\">" + esc(r.d) + "</td>" +
+      "<td class=\"new num\">" + (feeShow == null ? "—" : money(feeShow)) + "</td>" +
+      "<td class=\"new\">" + strategyTag(r.strategy) + "</td>" +
+      "<td class=\"new\">" + (r.confirmMonth || "—") + "</td>" +
+      "<td class=\"new\">" + (r.handle || "—") + "</td>" +
+      "<td class=\"new\">" + statusTag(r) + revokeMark(r) + "</td></tr>";
+  }).join("") || "<tr><td colspan=\"40\" style=\"text-align:center;color:#8c8c8c;padding:28px\">无数据</td></tr>";
+
+  var feeSum = 0;
+  list.forEach(function (r) {
+    if (r.handle === "不算") return;
+    if (r.occFee != null) feeSum += r.occFee;
   });
-  ["fSales","fSettler","fBiz","fBasis","fFee"].forEach(function (id) { document.getElementById(id).value = ""; });
+  /* 合计行：只汇总占用金额，对齐「资金占用费用」列 */
+  var cells = [];
+  if (showCheck) cells.push("<td></td>");
+  cells.push("<td><span class=\"sum-lab\">本页条数</span>" + list.length + "</td>");
+  for (var i = 0; i < 28; i++) cells.push("<td></td>"); /* 预报…应结款 D */
+  cells.push("<td class=\"new num\"><span class=\"sum-lab\">占用金额合计</span>" + money(feeSum) + "</td>"); /* 资金占用费用 */
+  cells.push("<td class=\"new\"></td>"); /* 计费策略 */
+  cells.push("<td class=\"new\"></td>"); /* 确认月：不合计 */
+  cells.push("<td class=\"new\"></td><td class=\"new\"></td>"); /* 处理方式 / 状态 */
+  document.getElementById("tfoot").innerHTML = "<tr>" + cells.join("") + "</tr>";
+  document.getElementById("pagerText").textContent = "共 " + list.length + " 条 · 现网列按截图 · 红底=5 本期 · 实时出单/按月确认";
+  document.getElementById("btnBatch").disabled = true;
+  var chkAll = document.getElementById("chkAll");
+  if (chkAll) {
+    chkAll.onchange = function () {
+      document.querySelectorAll(".row-chk").forEach(function (c) { c.checked = chkAll.checked; });
+      syncBatchBtn();
+    };
+  }
+  document.querySelectorAll(".row-chk").forEach(function (c) {
+    c.onchange = syncBatchBtn;
+  });
+  syncRowActionBtns();
+}
+function syncBatchBtn() {
+  var n = document.querySelectorAll(".row-chk:checked").length;
+  var batchBtn = document.getElementById("btnBatch");
+  if (batchBtn) batchBtn.disabled = n === 0;
+  syncRowActionBtns();
+}
+function canChangeHandle(r) {
+  return !!(r && (r.status === "done" || r.status === "dept") && !r.commPaid);
+}
+function applyHandle(r, handle) {
+  var prev = r.handle || "";
+  if (r.handle === "不算" && handle !== "不算" && r._rawFee != null) r.occFee = r._rawFee;
+  r.handle = handle;
+  if (handle === "部门扣") r.status = "dept";
+  else r.status = "done";
+  if (handle === "不算") {
+    if (r._rawFee == null) r._rawFee = r.occFee;
+    r.occFee = 0;
+  }
+  r.handleChangedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+  r.handleChangeLog = (r.handleChangeLog ? r.handleChangeLog + "；" : "") + prev + "→" + handle + " @ " + r.handleChangedAt;
+}
+function syncRowActionBtns() {
+  var r = SELECTED_ID ? ROWS.find(function (x) { return x.id === SELECTED_ID; }) : null;
+  document.getElementById("btnDetailTop").disabled = !r;
+  document.getElementById("btnRecalcTop").disabled = !r || r.status === "miss";
+  var chBtn = document.getElementById("btnChangeHandleTop");
+  var showChange = TAB === "done" || TAB === "dept";
+  chBtn.style.display = showChange ? "" : "none";
+  chBtn.disabled = !canChangeHandle(r);
+  if (showChange && r && (r.status === "done" || r.status === "dept") && r.commPaid) {
+    chBtn.title = "目标提成月已发放，不可改确认方式";
+  } else {
+    chBtn.title = canChangeHandle(r) ? "提成未发放，可修改确认方式" : "";
+  }
+  var deptBtn = document.getElementById("btnDeptDoneTop");
+  var checkedDept = selectedIds().filter(function (id) {
+    var row = ROWS.find(function (x) { return x.id === id; });
+    return row && row.status === "dept";
+  });
+  var canDept = TAB === "dept" ? checkedDept.length > 0 : !!(r && r.status === "dept");
+  deptBtn.style.display = TAB === "dept" || (r && r.status === "dept") ? "" : "none";
+  deptBtn.disabled = !canDept;
+}
+
+function render() {
+  updateCounts();
+  renderList();
+}
+
+function openDrawer(id) {
+  var r = ROWS.find(function (x) { return x.id === id; });
+  if (!r) return;
+  DRAWER_ID = id;
+  var feeShow = r.handle === "不算" ? 0 : r.occFee;
+  document.getElementById("drawerBody").innerHTML =
+    "<div class=\"sec\">费用与核销</div>" +
+    "<div class=\"kv\">" +
+    "<label>费用明细</label><div>" + esc(r.id) + " · " + esc(r.feeType) + "</div>" +
+    "<label>运单 / 提单</label><div>" + esc(r.wb) + " / " + esc(r.bl) + "</div>" +
+    "<label>客户</label><div>" + esc(r.customer) + "（" + esc(r.custCode) + "）</div>" +
+    "<label>预报 / 产品</label><div>" + esc(r.forecast) + " · " + esc(r.product) + "</div>" +
+    "<label>整柜散货 / 配送</label><div>" + esc(r.biz) + " / " + esc(r.delivery || "—") + "</div>" +
+    "<label>原币 → 本金</label><div>" + esc(r.ccy) + " · 最终核销人民币 <b>" + money(r.principal) + "</b></div>" +
+    "<label>收款时间</label><div>" + esc(r.payAt || "—") + "</div>" +
+    "<label>到货时间</label><div>" + esc(r.arriveAt || "—") + "</div>" +
+    "<label>收款银行账号</label><div>" + esc(r.bank) + "</div>" +
+    "</div>" +
+    "<table class=\"mini\"><thead><tr><th>核销时间</th><th>金额(CNY)</th><th>说明</th></tr></thead><tbody>" +
+    (r.writes || []).map(function (w) {
+      return "<tr><td>" + esc(w.at) + "</td><td class=\"num\">" + money(w.amt) + "</td><td>" + esc(w.note) + "</td></tr>";
+    }).join("") + "</tbody></table>" +
+    "<div class=\"sec\">计算快照</div>" +
+    "<div class=\"kv\">" +
+    "<label>起算 T0</label><div>" + esc(r.t0) + "（" + esc(r.t0Src) + "）</div>" +
+    "<label>实际账期</label><div>" + esc(r.cycle) + " → 应结款 D " + esc(r.d) + "</div>" +
+    "<label>占用终点</label><div>" + esc(r.payAt || r.t1 || "—") + " <span style=\"color:#8c8c8c\">（收款时间；列表不单列 T1）</span></div>" +
+    "<label>占用天数</label><div>" + (r.over == null ? "—" : r.over) + " <span style=\"color:#8c8c8c\">（max(0, 收款时间 − D)）</span></div>" +
+    "<label>计费策略</label><div>" + strategyTag(r.strategy) + " · 免计" + r.free + " / 档" + r.cap + " / " + r.rate1 + "% / " + r.rate2 + "%</div>" +
+    "<label>公式</label><div>" + esc(feeTip(r)) + "</div>" +
+    "<label>占用金额</label><div><b>" + (feeShow == null ? "—" : money(feeShow)) + "</b></div>" +
+    "<label>提成归属</label><div>按到货月（列表「到货时间」所在自然月）</div>" +
+    "<label>确认月</label><div>" + (r.confirmMonth || "—") + (r.confirmAt ? " <span style=\"color:#8c8c8c\">（操作 " + esc(r.confirmAt) + "）</span>" : "") + "</div>" +
+    "<label>处理</label><div>" + statusTag(r) + " " + esc(r.handle || "") + (r.reason ? " · " + esc(r.reason) : "") + revokeMark(r) + "</div>" +
+    "<label>提成发放</label><div>" + (r.status === "pending" || r.status === "miss" ? "—" : (r.commPaid ? "已发放（不可改确认方式）" : "未发放（可改确认方式）")) +
+    (r.payoutMonth ? " · 目标月 " + esc(r.payoutMonth) : "") + "</div>" +
+    (r.handleChangeLog ? "<label>方式变更</label><div>" + esc(r.handleChangeLog) + "</div>" : "") +
+    (r.revoked ? "<label>撤销信息</label><div>状态不变；标记时间 " + esc(r.revokeAt || "—") + "。再核销后点重算才更新金额。</div>" : "") +
+    (r.status === "dept" ? "<label>线下登记</label><div>扣完后点「线下完成」转入已下发。</div>" : "") +
+    "</div>";
+  document.getElementById("btnRecalc").style.display = r.status === "miss" ? "none" : "";
+  document.getElementById("drawerMask").classList.add("show");
+}
+
+function recalc(id) {
+  var r = ROWS.find(function (x) { return x.id === id; });
+  if (!r || r.status === "miss") return;
+  // 演示：点重算后 T1 用最新核销完成时间（末条 writes）
+  if (r.writes && r.writes.length) {
+    r.t1 = String(r.writes[r.writes.length - 1].at).slice(0, 10);
+  }
+  if (r.d && r.d !== "—" && r.t1 && r.t1 !== "—") {
+    r.over = Math.max(0, Math.round((new Date(r.t1 + "T00:00:00") - new Date(r.d + "T00:00:00")) / 86400000));
+  }
+  var before = r.occFee;
+  r.occFee = calcOccFee(r);
+  if (r.handle === "不算") r.occFee = 0;
+  r.revoked = false;
+  r.revokeAt = "";
+  toast("已重算 " + r.id + "：" + money(before) + " → " + money(r.occFee) + "（已清除撤销标记）");
+  render();
+  if (DRAWER_ID === id) openDrawer(id);
+}
+function markDeptDone(id) {
+  var r = ROWS.find(function (x) { return x.id === id; });
+  if (!r || r.status !== "dept") return false;
+  r.status = "done";
+  r.handle = "部门扣";
+  r.deptDoneAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+  r.reason = (r.reason ? r.reason + " · " : "") + "线下完成 " + r.deptDoneAt;
+  return true;
+}
+function markDeptDoneBatch(ids) {
+  var n = 0;
+  (ids || []).forEach(function (id) { if (markDeptDone(id)) n++; });
+  if (n) toast("已线下完成 " + n + " 条 → 已下发（部门扣）");
+  else toast("请先勾选待线下部门扣单据");
   render();
 }
-document.getElementById("btnQuery").onclick = function () { render(); toast("已按条件查询 " + filtered().length + " 条"); };
-document.getElementById("btnReset").onclick = function () { reset(); toast("已重置"); };
-document.getElementById("btnAll").onclick = function () { reset(); toast("已显示全部（不含金额为 0）"); };
-document.getElementById("btnExport").onclick = function () { toast("已导出当前 " + filtered().length + " 条（演示）"); };
-document.getElementById("btnMore").onclick = function () {
-  var box = document.getElementById("moreBox");
-  box.classList.toggle("show");
-  document.getElementById("btnMore").textContent = box.classList.contains("show") ? "收起筛选" : "更多筛选";
+function selectedIds() {
+  return Array.prototype.map.call(document.querySelectorAll(".row-chk:checked"), function (c) { return c.value; });
+}
+
+document.getElementById("tabs").onclick = function (e) {
+  var btn = e.target.closest("[data-tab]");
+  if (!btn) return;
+  TAB = btn.getAttribute("data-tab");
+  SELECTED_ID = null;
+  document.querySelectorAll("#tabs button").forEach(function (b) { b.classList.toggle("on", b === btn); });
+  render();
 };
-document.getElementById("tabDetail").onclick = function () {
-  document.getElementById("viewDetail").classList.remove("hidden");
-  document.getElementById("viewRule").classList.add("hidden");
-  document.getElementById("tabDetail").classList.add("on");
-  document.getElementById("tabRule").classList.remove("on");
+document.getElementById("btnQuery").onclick = function () { render(); toast("已查询"); };
+document.getElementById("btnReset").onclick = function () {
+  ["qWb","qBl","qCust","qRecv1","qRecv2","qDue1","qDue2"].forEach(function (id) { document.getElementById(id).value = ""; });
+  ["qConfirm","qSales","qSettler","qFee","qBiz","qHandle"].forEach(function (id) {
+    document.getElementById(id).value = "";
+  });
+  render();
 };
-document.getElementById("tabRule").onclick = function () {
-  document.getElementById("viewDetail").classList.add("hidden");
-  document.getElementById("viewRule").classList.remove("hidden");
-  document.getElementById("tabRule").classList.add("on");
-  document.getElementById("tabDetail").classList.remove("on");
+document.getElementById("btnExportTop").onclick = function () { toast("已导出当前页签"); };
+var _mc = document.getElementById("btnMultiCust");
+if (_mc) _mc.onclick = function () { toast("多选数据查询（现网能力示意）"); };
+document.getElementById("btnAll").onclick = function () {
+  ["qWb","qBl","qCust","qRecv1","qRecv2","qDue1","qDue2"].forEach(function (id) { document.getElementById(id).value = ""; });
+  ["qConfirm","qSales","qSettler","qFee","qBiz","qHandle"].forEach(function (id) {
+    document.getElementById(id).value = "";
+  });
+  render(); toast("已显示全部");
 };
-fillSelect("fSales", "salesman");
-fillSelect("fSettler", "settler");
+function opConfirmMonth() {
+  var d = new Date();
+  var m = d.getMonth() + 1;
+  return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m;
+}
+document.getElementById("btnBatch").onclick = function () {
+  var ids = selectedIds();
+  if (!ids.length) return;
+  var handle = document.getElementById("batchHandle").value;
+  var month = opConfirmMonth();
+  document.getElementById("confirmBody").innerHTML =
+    "将 <b>" + ids.length + "</b> 条批量确认，处理方式：<b>" + esc(handle) + "</b>。" +
+    "<br>确认月按操作时间自动取 <b>" + esc(month) + "</b>（无需手选）。" +
+    (handle === "不算" ? "<br>不算：占用金额置为 0，保留原始计算值。" : "") +
+    "<br>提成归属按到货月（到货时间所在自然月）。";
+  document.getElementById("confirmMask").classList.add("show");
+  document.getElementById("btnDoConfirm").onclick = function () {
+    var at = new Date().toISOString().slice(0, 16).replace("T", " ");
+    month = opConfirmMonth();
+    ids.forEach(function (id) {
+      var r = ROWS.find(function (x) { return x.id === id; });
+      if (!r) return;
+      r.handle = handle;
+      r.confirmMonth = month;
+      r.confirmAt = at;
+      r.commPaid = false;
+      if (!r.payoutMonth && r.signMonth && r.signMonth !== "—") r.payoutMonth = r.signMonth;
+      if (handle === "部门扣") r.status = "dept";
+      else r.status = "done";
+      if (handle === "不算") {
+        r._rawFee = r.occFee;
+        r.occFee = 0;
+      }
+    });
+    document.getElementById("confirmMask").classList.remove("show");
+    toast("已确认 " + ids.length + " 条 → 确认月 " + month + "（按操作时间）");
+    render();
+  };
+};
+document.getElementById("btnCancelConfirm").onclick = function () {
+  document.getElementById("confirmMask").classList.remove("show");
+  document.querySelector("#confirmMask .modal-hd").textContent = "批量确认";
+};
+document.addEventListener("click", function (e) {
+  var tipEl = e.target.closest(".q[data-tip]");
+  if (tipEl) {
+    e.preventDefault();
+    e.stopPropagation();
+    showTip(tipEl);
+    return;
+  }
+  if (!e.target.closest("#tipPop")) hideTip();
+});
+document.getElementById("tbody").onclick = function (e) {
+  if (e.target.closest("input,button,a,select,label")) return;
+  var tr = e.target.closest("tr[data-id]");
+  if (!tr) return;
+  SELECTED_ID = tr.getAttribute("data-id");
+  document.querySelectorAll("#tbody tr").forEach(function (row) {
+    row.classList.toggle("selected", row.getAttribute("data-id") === SELECTED_ID);
+  });
+  syncRowActionBtns();
+};
+document.getElementById("btnDetailTop").onclick = function () {
+  if (!SELECTED_ID) { toast("请先点选一行"); return; }
+  openDrawer(SELECTED_ID);
+};
+document.getElementById("btnRecalcTop").onclick = function () {
+  if (!SELECTED_ID) { toast("请先点选一行"); return; }
+  recalc(SELECTED_ID);
+};
+document.getElementById("btnChangeHandleTop").onclick = function () {
+  var r = SELECTED_ID ? ROWS.find(function (x) { return x.id === SELECTED_ID; }) : null;
+  if (!r) { toast("请先点选一行"); return; }
+  if (r.commPaid) { toast("目标提成月已发放，不可改确认方式"); return; }
+  if (!canChangeHandle(r)) { toast("仅已确认且提成未发放的单据可改"); return; }
+  var cur = r.handle || "";
+  document.getElementById("confirmBody").innerHTML =
+    "将 <b>" + esc(r.id) + "</b> 的确认方式由 <b>" + esc(cur) + "</b> 改为：" +
+    "<br><select id=\"chgHandle\" style=\"margin-top:10px;height:32px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px;width:100%\">" +
+    ["提成扣", "表外成本扣", "部门扣", "不算"].map(function (h) {
+      return "<option value=\"" + h + "\"" + (h === cur ? " selected" : "") + ">" + h + (h === "不算" ? "（金额置 0）" : "") + "</option>";
+    }).join("") + "</select>" +
+    "<br><span style=\"color:#8c8c8c;font-size:12px\">目标提成月未发放才可改；确认月仍为 <b>" + esc(r.confirmMonth || "—") + "</b>（不改）。</span>";
+  document.querySelector("#confirmMask .modal-hd").textContent = "改确认方式";
+  document.getElementById("confirmMask").classList.add("show");
+  document.getElementById("btnDoConfirm").onclick = function () {
+    var handle = document.getElementById("chgHandle").value;
+    if (handle === cur) {
+      document.getElementById("confirmMask").classList.remove("show");
+      document.querySelector("#confirmMask .modal-hd").textContent = "批量确认";
+      toast("处理方式未变化");
+      return;
+    }
+    applyHandle(r, handle);
+    document.getElementById("confirmMask").classList.remove("show");
+    document.querySelector("#confirmMask .modal-hd").textContent = "批量确认";
+    toast(r.id + " 已改为「" + handle + "」· 确认月 " + (r.confirmMonth || "—"));
+    if (r.status === "dept") TAB = "dept";
+    else TAB = "done";
+    document.querySelectorAll("#tabs button").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-tab") === TAB);
+    });
+    render();
+    if (DRAWER_ID === r.id) openDrawer(r.id);
+  };
+};
+document.getElementById("btnDeptDoneTop").onclick = function () {
+  var ids = selectedIds();
+  if (TAB === "dept" && ids.length) {
+    markDeptDoneBatch(ids);
+    return;
+  }
+  if (!SELECTED_ID) { toast(TAB === "dept" ? "请先勾选单据" : "请先点选一行"); return; }
+  if (markDeptDone(SELECTED_ID)) {
+    toast(SELECTED_ID + " 已转入已下发（部门扣）");
+    render();
+  }
+};
+document.getElementById("btnCloseDrawer").onclick = function () {
+  document.getElementById("drawerMask").classList.remove("show");
+  DRAWER_ID = null;
+};
+document.getElementById("btnCloseDrawer2").onclick = document.getElementById("btnCloseDrawer").onclick;
+document.getElementById("btnRecalc").onclick = function () { if (DRAWER_ID) recalc(DRAWER_ID); };
+document.getElementById("drawerMask").onclick = function (e) {
+  if (e.target === document.getElementById("drawerMask")) document.getElementById("btnCloseDrawer").onclick();
+};
+
+function occFlowHtml() {
+  return "" +
+    "<div class=\"flow-sec\">① 配置与准入</div>" +
+    "<div class=\"flow-lane\">" +
+    "<div class=\"flow-box\"><b>费用类型规则</b>纳入 · 起算 · 生效日</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box\"><b>客户计费策略</b>免计天数 · 利率档</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box\"><b>费用明细全核销</b>未全核销不进本页</div>" +
+    "</div>" +
+    "<div class=\"flow-sec\">② 实时出单</div>" +
+    "<div class=\"flow-lane\">" +
+    "<div class=\"flow-box\"><b>匹配规则版本</b>按业务日 · 整柜优先<br>默认起算=<b>到货时间</b></div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box\"><b>取 T0 → 算 D</b>天数终点=收款时间</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box ok\"><b>待财务处理</b>可批量确认</div>" +
+    "</div>" +
+    "<div class=\"flow-sec\">③ 页签状态流转</div>" +
+    "<div class=\"flow-lane\">" +
+    "<div class=\"flow-box ok\"><b>待财务处理</b>批量确认</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box warn\"><b>待线下部门扣</b>仅部门扣</div>" +
+    "<div class=\"flow-arrow\">→</div>" +
+    "<div class=\"flow-box ok\"><b>已下发</b>提成/表外/不算<br>或线下完成</div>" +
+    "</div>" +
+    "<p class=\"flow-note\">待财务 →(部门扣)→ 待线下 →(线下完成)→ 已下发；待财务 →(提成/表外/不算)→ 已下发。<br>" +
+    "已下发/待线下：提成未发放可改确认方式；已发放禁止。重算/撤销核销：状态不变。<br>" +
+    "口径：<a href=\"../收款/5.0/资金占用管理-完整方案-20261212.md\" target=\"_blank\">完整方案 MD</a> · <a href=\"资金占用报表-MVP-PRD-交互稿.html#states\" target=\"_blank\">交互 PRD · 状态流转</a></p>";
+}
+
+function openOccDoc(kind) {
+  var feat = window.CAP_OCC_FEATURE || {};
+  var pts = window.CAP_OCC_REVIEW_POINTS || [];
+  var title = "功能说明";
+  var html = "";
+  var labels = ["为啥做", "页面上", "系统里"];
+  if (kind === "feat") {
+    title = "功能说明";
+    html = "<p class=\"doc-sum\">" + (feat.summary || "") + "</p>" +
+      "<ul class=\"doc-bullets\">" + (feat.bullets || []).map(function (b) { return "<li>" + b + "</li>"; }).join("") + "</ul>" +
+      "<p class=\"flow-note\">口径以完整方案为准 · " +
+      "<a href=\"../收款/5.0/资金占用管理-完整方案-20261212.md\" target=\"_blank\">完整方案 MD →</a> · " +
+      "<a href=\"资金占用报表-MVP-PRD-交互稿.html\" target=\"_blank\">交互 PRD →</a> · " +
+      "<a href=\"费用类型-资金占用规则配置-MVP.html\" target=\"_blank\">费用类型规则 →</a></p>";
+  } else if (kind === "points") {
+    title = "交互清单";
+    html = pts.map(function (p) {
+        var block = function (arr, title) {
+          if (!arr || !arr.length) return "";
+          return "<pre style=\"margin:6px 0 8px;padding:8px 10px;background:#f8fafc;border:1px solid #e7eaee;border-radius:6px;font:12px/1.55 Consolas,monospace;white-space:pre-wrap\">" +
+            (title ? "<b>" + title + "</b>\n" : "") +
+            arr.map(function (l) { return String(l).replace(/</g, "&lt;"); }).join("\n") + "</pre>";
+        };
+        return "<div class=\"pt\"><div class=\"pt-hd\"><span class=\"pt-pin\">" + (p.pin || "") + "</span><b>" +
+          (p.title || "") + "</b><span class=\"pt-kind\">" + (p.kind || "") + "</span></div>" +
+          "<p class=\"pt-sum\">" + (p.summary || "") + "</p>" +
+          block(p.calc, "取值 / 计算") + block(p.flow, "") +
+          "<div class=\"pt-grid\">" +
+          labels.map(function (k, i) {
+            return "<b>" + k + "</b><span>" + ((p.body && p.body[i]) || "—") + "</span>";
+          }).join("") +
+          "</div></div>";
+      }).join("") || "<p class=\"doc-sum\">暂无清单（请确认已加载 review-points）。</p>";
+  } else {
+    title = "流程图";
+    html = occFlowHtml();
+  }
+  document.getElementById("docTitle").textContent = title;
+  document.getElementById("docBody").innerHTML = html;
+  document.getElementById("docMask").classList.add("open");
+  ["btnFeatDoc", "btnPointsDoc", "btnFlowDoc"].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.classList.toggle("on",
+      (kind === "feat" && id === "btnFeatDoc") ||
+      (kind === "points" && id === "btnPointsDoc") ||
+      (kind === "flow" && id === "btnFlowDoc"));
+  });
+}
+function closeOccDoc() {
+  document.getElementById("docMask").classList.remove("open");
+  ["btnFeatDoc", "btnPointsDoc", "btnFlowDoc"].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.remove("on");
+  });
+}
+document.getElementById("btnFeatDoc").onclick = function () { openOccDoc("feat"); };
+document.getElementById("btnPointsDoc").onclick = function () { openOccDoc("points"); };
+document.getElementById("btnFlowDoc").onclick = function () { openOccDoc("flow"); };
+document.getElementById("btnDocClose").onclick = closeOccDoc;
+document.getElementById("btnDocOk").onclick = closeOccDoc;
+document.getElementById("docMask").addEventListener("click", function (e) {
+  if (e.target === document.getElementById("docMask")) closeOccDoc();
+});
+
+fillFilters();
+var _render0 = render;
+render = function () {
+  _render0();
+  if (typeof window.capOccAttachReview === "function") window.capOccAttachReview();
+};
 render();
 </script>
+<script src="资金占用-review-points.js"></script>
+<script src="资金占用-review-bridge.js"></script>
 </body>
 </html>
