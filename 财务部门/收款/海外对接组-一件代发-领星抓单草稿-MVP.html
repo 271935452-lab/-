@@ -177,8 +177,8 @@
       </div>
 
       <div class="status-tabs" id="statusTabs">
-        <button type="button" class="active" data-tab="captured">已抓取<span class="cnt" id="cCaptured">0</span></button>
-        <button type="button" data-tab="ordered">已下单<span class="cnt" id="cOrdered">0</span></button>
+        <button type="button" class="active" data-tab="normal">正常<span class="cnt" id="cNormal">0</span></button>
+        <button type="button" data-tab="canceled">已取消<span class="cnt" id="cCanceled">0</span></button>
       </div>
 
       <div class="card table-wrap">
@@ -216,7 +216,7 @@
           <li><b>必填校验</b>：领星没有、腾信下单必填的字段（客户/产品/收件地址等）在「生成运单」时校验，缺则阻断。</li>
           <li><b>附加服务</b>：运单<strong>签入成功后</strong>再自动勾选「一件代发优惠」（可人工取消）；预报阶段不勾。</li>
           <li><b>领星入库取消</b>：列表打「已取消」；若已下单且已勾「一件代发优惠」则自动取消勾选，并写入该单<strong>运单日志</strong>（未下单仅打标）。</li>
-          <li><b>列表页签</b>：仅「已抓取 / 已下单」；匹配、重号、预报/签入用列与详情表达，不作第三种状态。</li>
+          <li><b>列表页签</b>：仅「正常 / 已取消」（按领星入库）；匹配、重号、是否已下单、预报/签入用列与详情表达。</li>
           <li><b>待确认 TC-O2O-01：</b>一件代发是否<strong>只允许</strong>从本入口下单（禁常规新建 vs 双入口并存）。见 <a href="海外对接组-一件代发-领星抓取-交互PRD.html#s11">交互 PRD · §11</a>。</li>
           <li>匹配摘要放在右侧详情抽屉顶部，不占列表主列。</li>
         </ul>
@@ -318,7 +318,7 @@
   ];
   ROWS.forEach(r => { if (!r.lxStatus) r.lxStatus = '正常'; if (!r.logs) r.logs = []; });
 
-  let tab = 'captured';
+  let tab = 'normal';
   let selected = new Set();
   let cur = null;
   let pollMin = 15;
@@ -333,6 +333,7 @@
   };
 
   function isOrdered(r){ return !!r.waybill; }
+  function isLxCanceled(r){ return r.lxStatus === '已取消'; }
 
   function filtered(){
     const shop = $('fShop').value;
@@ -346,16 +347,16 @@
       if (sku && !(r.sku.toLowerCase().includes(sku))) return false;
       if (match && r.match !== match) return false;
       if (date && !r.pullAt.startsWith(date)) return false;
-      if (tab === 'captured') return !isOrdered(r);
-      if (tab === 'ordered') return isOrdered(r);
+      if (tab === 'normal') return !isLxCanceled(r);
+      if (tab === 'canceled') return isLxCanceled(r);
       return true;
     });
   }
 
   function refreshCounts(){
     const base = ROWS;
-    if ($('cCaptured')) $('cCaptured').textContent = base.filter(r => !isOrdered(r)).length;
-    if ($('cOrdered')) $('cOrdered').textContent = base.filter(r => isOrdered(r)).length;
+    if ($('cNormal')) $('cNormal').textContent = base.filter(r => !isLxCanceled(r)).length;
+    if ($('cCanceled')) $('cCanceled').textContent = base.filter(r => isLxCanceled(r)).length;
   }
 
   function matchTag(m){
@@ -599,12 +600,12 @@
   };
 
   $('btnOpenDup').onclick = () => {
-    tab = 'captured';
-    [...$('statusTabs').querySelectorAll('button')].forEach(b => b.classList.toggle('active', b.dataset.tab==='captured'));
+    tab = 'normal';
+    [...$('statusTabs').querySelectorAll('button')].forEach(b => b.classList.toggle('active', b.dataset.tab==='normal'));
     selected.clear();
     $('fMatch').value = '';
     render();
-    toast('重号单在「已抓取」中，见拉单重号/运单重号列');
+    toast('重号单在「正常」页签中，见拉单重号/运单重号列');
   };
 
   $('btnPullNow').onclick = () => toast('已触发立即拉单（演示）');

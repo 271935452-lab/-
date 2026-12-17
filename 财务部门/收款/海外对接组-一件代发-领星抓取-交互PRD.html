@@ -117,6 +117,8 @@ ol.steps li{margin:4px 0}
   <table>
     <thead><tr><th>版本</th><th>日期</th><th>变更</th><th>结论</th></tr></thead>
     <tbody>
+      <tr><td>V0.9</td><td>2026-12-16</td><td>主档列表增加「预计送达时间」（领星 expectedDate，只读；仍不写入腾信下单页）。</td><td>已确认</td></tr>
+      <tr><td>V0.8</td><td>2026-12-16</td><td>列表页签改为「正常 / 已取消」，按领星入库分流（不再按已抓取/已下单）。</td><td>已确认</td></tr>
       <tr><td>V0.7</td><td>2026-12-15</td><td>列表去掉「立即同步 / 生成运单」工具栏按钮、复选框、操作列；点行开详情。</td><td>已确认</td></tr>
       <tr><td>V0.6</td><td>2026-12-15</td><td>优惠规则改：尾程方式=一件代发的运单签入后调领星；状态 1～3 勾「一件代发优惠-2/kg」；取消则去掉附加服务。</td><td>已确认</td></tr>
       <tr><td>V0.5</td><td>2026-12-14</td><td>列表去掉「地址完整度 / 重号校验 / 状态」三列；状态靠页签，地址与重号留详情。</td><td>—</td></tr>
@@ -143,7 +145,7 @@ ol.steps li{margin:4px 0}
   <table>
     <thead><tr><th>对象</th><th>粒度</th><th>本页口径</th></tr></thead>
     <tbody>
-      <tr><td>领星入库单</td><td>一条入库详情（含 SKU、仓、平台扩展信息）</td><td>定时/立即同步后落抓取快照；列表按「已抓取 / 已下单」分流。</td></tr>
+      <tr><td>领星入库单</td><td>一条入库详情（含 SKU、仓、平台扩展信息）</td><td>定时/立即同步后落抓取快照；列表按「正常 / 已取消」（领星入库）分流。</td></tr>
       <tr><td>头程客户单号</td><td>腾信运单上的客户单号</td><td><span class="mono">inboundOrderNo</span> 只读带入，作两段重号主键。</td></tr>
       <tr><td>腾信运单</td><td>一件代发下单生成的运单</td><td>生成时校验腾信必填；仓码/ETA/SKU/trackingNo 不写入下单页。</td></tr>
       <tr><td>附加服务</td><td>运单「一件代发优惠-2/kg」</td><td>销售产品尾程方式=一件代发，且签入后调领星：状态 1～3 勾选；抓到取消则去掉，并写运单日志。</td></tr>
@@ -159,7 +161,7 @@ ol.steps li{margin:4px 0}
     <div class="node">定时/立即拉单</div>
     <div class="node">客户代码匹配</div>
     <div class="node warn">拉单重号校验</div>
-    <div class="node">已抓取补资料</div>
+    <div class="node">正常页签补资料</div>
     <div class="node">生成运单+预报</div>
     <div class="node ok">签入→调领星</div>
     <div class="node ok">状态1～3勾优惠</div>
@@ -171,8 +173,8 @@ ol.steps li{margin:4px 0}
       <tr><td>1. 同步</td><td>后台默认同步每 15 分钟增量（可配）；本页不放「立即同步」按钮。</td><td>保存领星快照；幂等键 sourceSystem + inboundOrderNo。</td></tr>
       <tr><td>2. 匹配</td><td>客户代码能对上腾信主数据才可进可转化。</td><td>未匹配禁止生成运单。</td></tr>
       <tr><td>3. 拉单重号</td><td>同 inboundOrderNo 在腾信已有 → 详情/校验标「拉单重号」。</td><td>不进可转化，关联原单。</td></tr>
-      <tr><td>4. 已抓取</td><td>页签「已抓取」看未下单单据；补地址、产品等。</td><td>仓码/SKU/ETA/头程跟踪号只在详情快照。</td></tr>
-      <tr><td>5. 生成运单</td><td>销售产品尾程方式=一件代发；校验腾信必填 + 二次重号；建单并预报。</td><td>进入「已下单」；附加服务仍不勾。</td></tr>
+      <tr><td>4. 正常页签</td><td>页签「正常」看领星入库未取消单据；补地址、产品等。</td><td>仓码/SKU/ETA/头程跟踪号只在详情快照；是否已下单在详情表达。</td></tr>
+      <tr><td>5. 生成运单</td><td>销售产品尾程方式=一件代发；校验腾信必填 + 二次重号；建单并预报。</td><td>关联腾信运单；仍留在「正常」页签（除非领星取消）；附加服务仍不勾。</td></tr>
       <tr><td>6. 签入</td><td>运单签入成功。</td><td>调用领星接口查询入库状态。</td></tr>
       <tr><td>7. 勾优惠</td><td>列表「附加优惠」=已勾选。</td><td>领星状态 ∈ {1,2,3} → 勾「一件代发优惠-2/kg」。</td></tr>
       <tr><td>8. 取消</td><td>「领星入库」=已取消；优惠取消；行浅红底。</td><td>去掉附加服务，写<strong>运单日志</strong>；未下单仅打标。</td></tr>
@@ -198,8 +200,8 @@ ol.steps li{margin:4px 0}
       <div class="box">文案：领星已拉取、尚未生成腾信运单 · 头程客户单号 = inboundOrderNo</div>
     </div>
     <div class="row">
-      <div class="box tab">已抓取 · N</div>
-      <div class="box tab off">已下单 · M</div>
+      <div class="box tab">正常 · N</div>
+      <div class="box tab off">已取消 · M</div>
     </div>
     <div class="row"><div class="box" style="width:100%">表头：序号｜抓取时间｜头程客户单号｜客户代码/匹配客户｜FBA/Reference｜货物摘要｜领星入库｜附加优惠｜最近同步（无操作列；点行开详情）</div></div>
     <div class="banner tip"><b>数据留存：</b>领星快照与腾信运单分开保存；仓码/SKU/ETA/trackingNo 只存领星详情。<b> 领星入库取消：</b>列表打标；已下单则取消优惠，并写入该单运单日志。</div>
@@ -210,7 +212,7 @@ ol.steps li{margin:4px 0}
       <tr><td>顶栏规则条</td><td>BR-O2O 已定 ①～⑧；TC-O2O-01 待确认</td><td>评审与开发以本 PRD 条文为准，原型顶栏为同步展示</td></tr>
       <tr><td>筛区</td><td>单号/FBA、客户名称/代码、时间范围、查询/重置</td><td>无客户匹配筛；无客户范围下拉；无导出</td></tr>
       <tr><td>工具栏</td><td>仅页签旁说明文案</td><td><span class="tag out">不做</span> 立即同步、生成运单、已选条数</td></tr>
-      <tr><td>状态页签</td><td>已抓取 / 已下单（带数量）</td><td>状态只靠这两个页签</td></tr>
+      <tr><td>状态页签</td><td>正常 / 已取消（带数量）</td><td>按领星入库分流；是否已下单在详情/运单字段表达</td></tr>
       <tr><td>列表</td><td>见 §6 全列</td><td>取消行浅红底；无复选框、无操作列；点行开详情</td></tr>
       <tr><td>列表底栏 tip</td><td>数据留存 + 取消口径</td><td>见 §7</td></tr>
       <tr><td>详情抽屉</td><td>领星快照 + 匹配/附加服务 + 运单日志（已下单取消时）</td><td>点击列表行打开</td></tr>
@@ -267,8 +269,8 @@ ol.steps li{margin:4px 0}
   <table>
     <thead><tr><th>元素</th><th>口径</th></tr></thead>
     <tbody>
-      <tr><td>说明文案（已抓取页签）</td><td>「领星已拉取、尚未生成腾信运单 · 头程客户单号 = inboundOrderNo」</td></tr>
-      <tr><td>说明文案（已下单页签）</td><td>切换为已下单语境说明（已关联腾信运单）</td></tr>
+      <tr><td>说明文案（正常页签）</td><td>「领星入库=正常 · 头程客户单号 = inboundOrderNo」</td></tr>
+      <tr><td>说明文案（已取消页签）</td><td>「领星入库=已取消 · 已下单可看运单日志；未下单仅列表打标」</td></tr>
       <tr><td><span class="tag out">不做</span> 立即同步 / 生成运单 / 已选条数</td><td>本页不放；同步靠后台定时；生成运单不在本列表工具栏</td></tr>
     </tbody>
   </table>
@@ -276,8 +278,8 @@ ol.steps li{margin:4px 0}
   <table>
     <thead><tr><th>页签</th><th>进入条件</th><th>数量</th><th>说明</th></tr></thead>
     <tbody>
-      <tr><td>已抓取</td><td>尚未生成腾信运单（无 waybill / 状态≠已下单）</td><td>当前筛选结果计数</td><td>列表不单列「状态」；用页签分流。地址/重号/未匹配等在详情表达</td></tr>
-      <tr><td>已下单</td><td>已生成腾信运单</td><td>当前筛选结果计数</td><td>列表不单列「状态」；领星取消、优惠取消写在领星入库列与运单日志</td></tr>
+      <tr><td>正常</td><td>领星入库 = 正常（lxStatus≠已取消）</td><td>当前筛选结果计数</td><td>列表不单列「状态」；用页签按入库分流。是否已下单、地址/重号/未匹配在详情表达</td></tr>
+      <tr><td>已取消</td><td>领星入库 = 已取消</td><td>当前筛选结果计数</td><td>取消行浅红底；优惠取消写在附加优惠列与运单日志（已下单时）</td></tr>
     </tbody>
   </table>
 </section>
@@ -294,9 +296,10 @@ ol.steps li{margin:4px 0}
       <tr><td>3</td><td>客户代码 / 匹配客户</td><td>主数据 + 计算</td><td>只读</td><td>展示客户代码、匹配客户名称、业务员；未匹配显示「—」</td></tr>
       <tr><td>4</td><td>FBA / Reference</td><td>他页带出</td><td>只读</td><td>建议映射 thirdOrderNo / referOrderNo（待样例确认）</td></tr>
       <tr><td>5</td><td>货物摘要</td><td>计算</td><td>只读</td><td>品名/箱件摘要文案</td></tr>
-      <tr><td>6</td><td>领星入库</td><td>回写</td><td>只读</td><td>正常 / 已取消</td></tr>
-      <tr><td>7</td><td>附加优惠</td><td>回写</td><td>只读（列表）</td><td>未勾选 / 已勾选 / 已取消优惠</td></tr>
-      <tr><td>8</td><td>最近同步</td><td>回写</td><td>只读</td><td>最近一次同步成功时间</td></tr>
+      <tr><td>6</td><td>预计送达时间</td><td>他页带出（领星）</td><td>只读</td><td>领星 <span class="mono">expectedDate</span>；空显示「—」；不写入腾信下单页</td></tr>
+      <tr><td>7</td><td>领星入库</td><td>回写</td><td>只读</td><td>正常 / 已取消</td></tr>
+      <tr><td>8</td><td>附加优惠</td><td>回写</td><td>只读（列表）</td><td>未勾选 / 已勾选 / 已取消优惠</td></tr>
+      <tr><td>9</td><td>最近同步</td><td>回写</td><td>只读</td><td>最近一次同步成功时间</td></tr>
     </tbody>
   </table>
   <p class="note"><span class="tag out">列表已去掉</span>复选框、操作列、地址完整度、重号校验、状态——点行开详情；状态靠页签；地址/重号在详情表达。</p>
@@ -312,14 +315,14 @@ ol.steps li{margin:4px 0}
   <table>
     <thead><tr><th>场景</th><th>关键列表现</th><th>交互</th></tr></thead>
     <tbody>
-      <tr><td>地址待补</td><td>详情地址待补；领星入库=正常；页签=已抓取</td><td>点行看详情</td></tr>
+      <tr><td>地址待补</td><td>详情地址待补；领星入库=正常；页签=正常</td><td>点行看详情</td></tr>
       <tr><td>客户未匹配</td><td>客户—</td><td>点行看详情</td></tr>
       <tr><td>拉单重号</td><td>详情单号校验=拉单重号</td><td>点行看详情</td></tr>
-      <tr><td>可正常下单样例</td><td>已匹配；领星正常；页签=已抓取</td><td>点行看详情</td></tr>
+      <tr><td>可正常下单样例</td><td>已匹配；领星正常；页签=正常</td><td>点行看详情</td></tr>
       <tr><td>生成运单重号风险</td><td>详情=生成运单重号</td><td>点行看详情</td></tr>
-      <tr><td>领星取消未下单</td><td>领星入库=已取消；页签=已抓取</td><td>点行看详情</td></tr>
-      <tr><td>已下单正常</td><td>页签=已下单；签入后领星状态 1～3 → 附加优惠=一件代发优惠-2/kg</td><td>点行看详情</td></tr>
-      <tr><td>已下单后领星取消</td><td>领星入库=已取消；附加优惠=已取消优惠；浅红底</td><td>点行 → 详情内运单日志</td></tr>
+      <tr><td>领星取消未下单</td><td>领星入库=已取消；页签=已取消</td><td>点行看详情</td></tr>
+      <tr><td>已下单正常</td><td>页签=正常；签入后领星状态 1～3 → 附加优惠=一件代发优惠-2/kg</td><td>点行看详情</td></tr>
+      <tr><td>已下单后领星取消</td><td>页签=已取消；附加优惠=已取消优惠；浅红底</td><td>点行 → 详情内运单日志</td></tr>
     </tbody>
   </table>
   <p class="note"><span class="tag out">列表不展示</span>「客户匹配」独立列（匹配结果体现在客户列、是否可下单与详情）。</p>
@@ -348,7 +351,7 @@ ol.steps li{margin:4px 0}
     <thead><tr><th>领星字段</th><th>说明</th></tr></thead>
     <tbody>
       <tr><td><span class="mono">whCode</span> / whName</td><td>仓库代码 / 仓名</td></tr>
-      <tr><td><span class="mono">expectedDate</span></td><td>预计到仓时间</td></tr>
+      <tr><td><span class="mono">expectedDate</span></td><td>预计送达时间（主档列表展示；不写入腾信下单页）</td></tr>
       <tr><td><span class="mono">inboundSkuVOList</span>（SKU 等）</td><td>SKU 明细</td></tr>
       <tr><td><span class="mono">trackingNo</span></td><td>头程跟踪号（≠ 头程客户单号）</td></tr>
     </tbody>
@@ -363,7 +366,7 @@ ol.steps li{margin:4px 0}
     <li><b>前置</b>：客户已匹配；非拉单重号；领星入库非「已取消」；销售产品<strong>尾程方式=一件代发</strong>。</li>
     <li><b>校验</b>（缺一阻断，提示「生成运单校验未通过，请补充：…」）：客户名称、头程客户单号、所属产品、货物类型、国家、邮编、地址、城市、电话、中文品名等腾信下单必填。</li>
     <li><b>二次重号</b>：同头程客户单号已存在 → 阻断，不建第二张单。</li>
-    <li><b>成功</b>：生成运单并预报；单据进入「已下单」；附加服务仍不勾（等签入后调领星）。</li>
+    <li><b>成功</b>：生成运单并预报；关联腾信运单（仍在「正常」页签，除非领星取消）；附加服务仍不勾（等签入后调领星）。</li>
   </ol>
   <p class="note">一件代发按已定口径可直接生成运单（不落独立腾信草稿单）。</p>
 </section>
@@ -451,7 +454,7 @@ ol.steps li{margin:4px 0}
   <table>
     <thead><tr><th>ID</th><th>要点</th></tr></thead>
     <tbody>
-      <tr><td>AC-O2O-01</td><td>页签在筛区下方；仅「已抓取 / 已下单」分流状态。</td></tr>
+      <tr><td>AC-O2O-01</td><td>页签在筛区下方；仅「正常 / 已取消」按领星入库分流。</td></tr>
       <tr><td>AC-O2O-02</td><td>业务员只能看/搜名下客户；筛区无客户范围切换项。</td></tr>
       <tr><td>AC-O2O-03</td><td>客户名称/代码搜索结果不越权。</td></tr>
       <tr><td>AC-O2O-04</td><td>inboundOrderNo 只读写入头程客户单号；两段重号均命中该号。</td></tr>

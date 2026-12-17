@@ -163,8 +163,8 @@
     var tabs = document.querySelectorAll("#listTabs button[data-tab]");
     tabs.forEach(function (btn) {
       var tab = btn.getAttribute("data-tab");
-      if (tab === "captured") appendPin(btn, 2, "tab-captured");
-      if (tab === "ordered") appendPin(btn, 3, "tab-ordered");
+      if (tab === "normal") appendPin(btn, 2, "tab-normal");
+      if (tab === "canceled") appendPin(btn, 3, "tab-canceled");
     });
     // 4 列表：挂在「序号」表头（点开列表 PRD）
     var thSeq = document.getElementById("thSeq");
