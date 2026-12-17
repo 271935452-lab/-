@@ -1,0 +1,1421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>私卡 · 尾端派送运营看板</title>
+<style>
+  :root {
+    --blue: #1677ff; --blue-deep: #0958d9; --nav: #0f1c2c;
+    --bg: #f2f4f7; --ink: #1f2329; --sub: #8f959e; --line: #e5e6eb;
+    --green: #00b42a; --amber: #ff7d00; --red: #f53f3f;
+    --card: #fff; --shadow: 0 1px 2px rgba(15,28,44,.04), 0 1px 3px rgba(15,28,44,.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font: 13px/1.5 "PingFang SC", "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; }
+
+  .app { min-height: 100vh; display: flex; flex-direction: column; }
+  .top {
+    height: 52px; background: #fff; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; padding: 0 20px; gap: 8px;
+    box-shadow: 0 1px 2px rgba(15,28,44,.04); position: sticky; top: 0; z-index: 20;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 8px; margin-right: 12px;
+    font-weight: 700; color: var(--ink); white-space: nowrap;
+  }
+  .brand i {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(135deg, #1677ff, #3c9eff);
+    display: grid; place-items: center; color: #fff; font-style: normal; font-size: 12px;
+  }
+  .crumb {
+    padding: 6px 12px; border-radius: 6px; color: var(--sub); font-size: 12px; font-weight: 600;
+  }
+  .crumb.on { background: #e8f3ff; color: var(--blue); }
+  .top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--sub); font-size: 12px; }
+  .top-right a { color: var(--sub); }
+  .top-right a:hover { color: var(--blue); }
+
+  .content { max-width: 1440px; width: 100%; margin: 0 auto; padding: 16px 20px 40px; }
+  .pagehead {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 12px; margin-bottom: 14px;
+  }
+  .pagehead h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: .2px; }
+  .pagehead .sub { margin: 4px 0 0; color: var(--sub); font-size: 12px; }
+  .btn {
+    height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--line);
+    background: #fff; color: var(--ink); font-weight: 600;
+  }
+  .btn:hover { border-color: #c9cdd4; }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn.primary:hover { background: var(--blue-deep); }
+  .btn.ghost { color: var(--blue); border-color: #bedaff; background: #f0f7ff; }
+
+  .filters {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+    padding: 12px 14px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 10px; box-shadow: var(--shadow); margin-bottom: 12px;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 128px; }
+  .field label { font-size: 12px; font-weight: 600; color: #646a73; }
+  .field input, .field select {
+    height: 32px; min-width: 128px; border: 1px solid #d0d3d9; border-radius: 6px;
+    padding: 0 10px; background: #fbfcfe; color: var(--ink);
+  }
+  .field input:focus, .field select:focus {
+    outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(22,119,255,.15);
+  }
+  .field.wide { flex: 1; min-width: 200px; }
+  .daterange { display: flex; align-items: center; gap: 6px; }
+  .daterange input { flex: 1; min-width: 0; }
+  .daterange span { color: var(--sub); }
+  .seg {
+    display: inline-flex; border: 1px solid #d0d3d9; border-radius: 6px; overflow: hidden; background: #fff;
+  }
+  .seg button {
+    border: 0; background: transparent; height: 32px; padding: 0 12px; color: #646a73; font-weight: 600;
+  }
+  .seg button + button { border-left: 1px solid #d0d3d9; }
+  .seg button.on { background: #e8f3ff; color: var(--blue); }
+  .filter-ops { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; justify-content: flex-end; }
+
+  .health {
+    display: grid; grid-template-columns: 1.15fr repeat(4, minmax(0, 1fr));
+    gap: 10px; margin-bottom: 12px;
+  }
+  .health-main {
+    position: relative; overflow: visible; min-height: 108px; padding: 18px 20px;
+    border-radius: 12px; color: #fff;
+    background: linear-gradient(118deg, #0b2f5e 0%, #1677ff 58%, #4aa3ff 100%);
+    box-shadow: 0 8px 20px rgba(22,119,255,.18);
+  }
+  .health-main:after {
+    content: ""; position: absolute; right: -30px; bottom: -70px; z-index: 0; pointer-events: none;
+    width: 180px; height: 180px; border: 26px solid rgba(255,255,255,.12); border-radius: 50%;
+  }
+  .health-main .k { position: relative; z-index: 1; font-size: 12px; opacity: .88; display: inline-flex; align-items: center; }
+  .health-main b { position: relative; z-index: 1; display: block; margin-top: 6px; font-size: 32px; letter-spacing: .3px; }
+  .health-main .desc { position: relative; z-index: 1; margin-top: 8px; font-size: 12px; color: #dcebff; }
+  .health-chip {
+    position: relative; overflow: visible; min-height: 108px; padding: 16px 16px;
+    border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: var(--shadow);
+  }
+  .fx-q {
+    position: absolute; top: 6px; right: 8px; z-index: 3;
+    width: 16px; height: 16px; padding: 0; border: 1px solid #b9d4ee; border-radius: 50%;
+    background: #fff; color: #1769d3; font-size: 11px; font-weight: 700; line-height: 14px; cursor: pointer;
+  }
+  .fx-q.is-inline { position: static; margin-left: 6px; vertical-align: middle; }
+  .health-main .fx-q {
+    border-color: rgba(255,255,255,.75); background: rgba(255,255,255,.95); color: #0b2f5e;
+  }
+  .health-chip .fx-q { right: 26px; }
+  .health-chip .k { display: inline-flex; align-items: center; }
+  .stage .fx-q { top: 4px; right: 4px; }
+  th { position: relative; }
+  .fx-box {
+    display: block; position: relative; z-index: 4; flex: 1 0 100%; margin-top: 8px; padding: 8px 10px;
+    background: #f4f8fd; border: 1px solid #d5e4f5; border-radius: 6px;
+    font-size: 12px; font-weight: 400; line-height: 1.55; color: #243852; white-space: pre-wrap;
+  }
+  .health-main .fx-box {
+    background: rgba(255,255,255,.96); border-color: rgba(255,255,255,.55); color: #1f2d3d;
+  }
+  th .fx-box {
+    position: absolute; left: 0; top: calc(100% + 4px); z-index: 20;
+    min-width: 220px; max-width: 320px; margin-top: 0;
+    box-shadow: 0 8px 20px rgba(24,59,103,.12); text-align: left; font-weight: 400;
+  }
+  .dash-head { position: relative; flex-wrap: wrap; }
+  .dash-head .fx-box { flex: 1 0 100%; }
+  .person-kpi .pk { position: relative; }
+  .health-chip:before {
+    content: ""; position: absolute; right: 14px; top: 14px;
+    width: 8px; height: 8px; border-radius: 50%; background: var(--blue);
+    box-shadow: 0 0 0 5px #e8f3ff;
+  }
+  .health-chip.warn:before { background: var(--amber); box-shadow: 0 0 0 5px #fff3e0; }
+  .health-chip.good:before { background: var(--green); box-shadow: 0 0 0 5px #e8ffea; }
+  .health-chip .k { color: var(--sub); font-size: 12px; font-weight: 600; }
+  .health-chip b { display: block; margin-top: 8px; font-size: 28px; color: #0f1c2c; font-variant-numeric: tabular-nums; }
+  .health-chip .desc { margin-top: 6px; color: var(--sub); font-size: 12px; }
+  .health-chip b.ok { color: var(--green); }
+  .health-chip b.warn { color: var(--amber); }
+  .health-chip b.bad { color: var(--red); }
+
+  .stage-card, .panel, .dash-card {
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: var(--shadow); margin-bottom: 12px;
+  }
+  .stage-card { padding: 14px 16px; }
+  .stage-card h2, .dash-head h2, .panel-hd h2 {
+    margin: 0; font-size: 14px; font-weight: 700; color: #1f2329;
+  }
+  .stage-flow {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px;
+  }
+  .stage {
+    position: relative; min-width: 0; padding: 12px 10px; border-radius: 10px;
+    background: #f2f7ff; text-align: center; color: #4e5969;
+  }
+  .stage:after {
+    content: ""; position: absolute; right: -6px; top: 50%; width: 12px; height: 2px;
+    background: #c9d8ee; z-index: 1;
+  }
+  .stage:last-child:after { display: none; }
+  .stage i {
+    display: block; width: 10px; height: 10px; margin: 0 auto 8px; border-radius: 50%;
+    background: #94bfff;
+  }
+  .stage b { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stage small { display: block; margin-top: 4px; font-size: 11px; color: var(--sub); }
+  .stage.good { background: #e8ffea; color: #009a29; }
+  .stage.good i { background: var(--green); }
+  .stage.warn { background: #fff7e8; color: #d25f00; }
+  .stage.warn i { background: var(--amber); }
+  .stage.bad { background: #ffece8; color: #cb2634; }
+  .stage.bad i { background: var(--red); }
+
+  .grid-2 {
+    display: grid; grid-template-columns: 1.35fr .65fr; gap: 12px; margin-bottom: 12px;
+  }
+  .grid-3 {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px;
+  }
+  .person-kpi {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+    padding: 12px 16px 14px;
+  }
+  .person-kpi .pk {
+    border: 1px solid #f0f2f5; border-radius: 10px; padding: 12px 14px; background: #fafbfc;
+  }
+  .person-kpi .pk .role { font-size: 12px; color: var(--sub); font-weight: 600; }
+  .person-kpi .pk .name { margin-top: 4px; font-size: 14px; font-weight: 700; color: #1f2329; }
+  .person-kpi .pk .metric { margin-top: 8px; font-size: 11px; color: #86909c; }
+  .person-kpi .pk b { display: block; margin-top: 4px; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .tag-result {
+    display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid;
+  }
+  .tag-result.ok { color: #009a29; background: #e8ffea; border-color: #7be188; }
+  .tag-result.warn { color: #d25f00; background: #fff7e8; border-color: #ffcf8b; }
+  .tag-result.bad { color: #cb2634; background: #ffece8; border-color: #f98981; }
+  @media (max-width: 1100px) {
+    .grid-3, .person-kpi { grid-template-columns: 1fr 1fr; }
+  }
+  .dash-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 16px; border-bottom: 1px solid #f0f2f5;
+  }
+  .dash-head .hint { color: var(--sub); font-size: 12px; }
+  .bar-list { padding: 8px 16px 14px; }
+  .bar-row {
+    display: grid; grid-template-columns: 72px minmax(0, 1fr) 56px;
+    gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #f5f6f8;
+  }
+  .bar-row:last-child { border-bottom: 0; }
+  .bar-label { font-weight: 600; color: #1f2329; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { height: 8px; border-radius: 99px; background: #f0f2f5; overflow: hidden; }
+  .bar-fill {
+    display: block; height: 100%; min-width: 3px; border-radius: 99px;
+    background: linear-gradient(90deg, #1677ff, #69b1ff);
+  }
+  .bar-fill.warn { background: linear-gradient(90deg, #ff7d00, #ffb65d); }
+  .bar-fill.bad { background: linear-gradient(90deg, #f53f3f, #f98981); }
+  .bar-value { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: #1f2329; }
+
+  .rank-list { padding: 6px 16px 14px; }
+  .rank-row {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr) auto;
+    gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #f5f6f8;
+  }
+  .rank-row:last-child { border-bottom: 0; }
+  .medal {
+    width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 11px; font-weight: 700; color: #fff;
+  }
+  .medal.m1 { background: linear-gradient(145deg, #f6c344, #e89a12); box-shadow: 0 0 0 3px #fff7e6; }
+  .medal.m2 { background: linear-gradient(145deg, #c0c6d0, #8e96a3); box-shadow: 0 0 0 3px #f2f4f7; }
+  .medal.m3 { background: linear-gradient(145deg, #e0a07a, #b8734a); box-shadow: 0 0 0 3px #fff1e9; }
+  .medal.mx { background: #f2f3f5; color: #86909c; box-shadow: none; }
+  .rank-name { font-weight: 600; color: #1f2329; }
+  .rank-track { display: block; margin-top: 6px; height: 6px; border-radius: 99px; background: #f0f2f5; overflow: hidden; }
+  .rank-fill { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #3d8bfd, #1677ff); }
+  .rank-val { text-align: right; white-space: nowrap; }
+  .rank-val b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .rank-val em { display: block; margin-top: 2px; font-size: 11px; font-style: normal; color: var(--sub); }
+
+  .tabs {
+    display: flex; gap: 0; padding: 0 8px; background: #fff;
+    border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0;
+  }
+  .tab {
+    border: 0; background: transparent; padding: 13px 16px; color: #86909c;
+    font-weight: 700; border-bottom: 2px solid transparent;
+  }
+  .tab.on { color: var(--blue); border-bottom-color: var(--blue); }
+  .panel.tabs-body { border-radius: 0 0 12px 12px; margin-top: 0; }
+  .panel-hd {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 16px; border-bottom: 1px solid #f0f2f5;
+  }
+  .panel-hd .hint { color: var(--sub); font-size: 12px; }
+  .table-wrap { overflow: auto; }
+  .table-export-menu {
+    display: none; position: fixed; z-index: 80; min-width: 128px; padding: 4px;
+    background: #fff; border: 1px solid #dbe4ee; border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(15,28,44,.16);
+  }
+  .table-export-menu button {
+    width: 100%; border: 0; border-radius: 5px; padding: 8px 10px; text-align: left;
+    color: #1769d3; background: transparent; cursor: pointer; font: inherit; font-size: 12px;
+  }
+  .table-export-menu button:hover { background: #edf5ff; }
+  .table-export-tip { margin-left: 8px; color: var(--sub); font-size: 11px; font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; min-width: 880px; }
+  th, td {
+    padding: 11px 12px; border-bottom: 1px solid #f0f2f5; text-align: left;
+    white-space: nowrap; vertical-align: middle; font-size: 12px;
+  }
+  th { background: #f7f8fa; color: #646a73; font-weight: 700; }
+  tr:hover td { background: #f7fbff; }
+  tr.total td { background: #f7f8fa; font-weight: 700; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--green); font-weight: 700; }
+  .warn { color: var(--amber); font-weight: 700; }
+  .bad { color: var(--red); font-weight: 700; }
+  .mono { font-family: Consolas, "SF Mono", monospace; font-size: 11px; color: #4e5969; }
+  .view { display: none; }
+  .view.on { display: block; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: rgba(15,28,44,.92); color: #fff; padding: 8px 16px; border-radius: 8px;
+    font-size: 12px; z-index: 40; box-shadow: 0 8px 24px rgba(15,28,44,.2);
+  }
+  @media (max-width: 1100px) {
+    .health { grid-template-columns: 1fr 1fr; }
+    .health-main { grid-column: 1 / -1; }
+    .grid-2, .stage-flow { grid-template-columns: 1fr; }
+    .stage:after { display: none; }
+    .filter-ops { margin-left: 0; width: 100%; justify-content: flex-end; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><i>ESS</i>报价组</div>
+    <a class="crumb" href="报价V3-导航.html">报价 V3</a>
+    <a class="crumb" href="报价V3-MVP-PRD-交互稿.html">V3 · PRD 交互稿</a>
+    <a class="crumb" href="报价V3-MVP-PRD.html">V3 · 全文</a>
+    <span class="crumb on">尾端派送看板</span>
+    <a class="crumb" href="地址库管理-MVP.html">地址主档</a>
+    <div class="top-right">
+      <a href="报价组-导航.html">本组导航</a>
+      <span>·</span>
+      <a href="报价V3-MVP-PRD.html#s-board">看板口径</a>
+    </div>
+  </header>
+
+  <main class="content">
+    <div class="pagehead">
+      <div>
+        <h1>私卡 · 尾端派送运营看板</h1>
+        <p class="sub">完整率 · 准确率 · 准点率 · POD 调度尾板费准确率 · 人员考核 · <a href="报价V3-MVP-PRD.html#s-board" style="color:inherit">V3 PRD</a></p>
+      </div>
+    </div>
+
+    <section class="filters">
+      <div class="field">
+        <label>呈现粒度</label>
+        <div class="seg" id="grainSeg">
+          <button type="button" data-v="day">日</button>
+          <button type="button" class="on" data-v="week">周</button>
+          <button type="button" data-v="month">月</button>
+        </div>
+        <input type="hidden" id="fGrain" value="week" />
+      </div>
+      <div class="field wide">
+        <label title="报价按报价登记时间；出库按出库登记时间；签收与 POD 考核按签收登记时间">统计区间（按对应登记时间）</label>
+        <div class="daterange">
+          <input type="date" id="fStart" value="2026-01-01" />
+          <span>至</span>
+          <input type="date" id="fEnd" value="2026-12-31" />
+        </div>
+      </div>
+      <div class="field">
+        <label>海外仓</label>
+        <select id="fWh">
+          <option value="">全部</option>
+          <option>美库</option><option>芝森</option><option>AA</option>
+          <option>vim</option><option>CJ</option><option>T&amp;C</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>责任人</label>
+        <select id="fOwner">
+          <option value="">全部</option>
+            <option>出库预约/调度 · 刘洋</option>
+            <option>出库预约/调度 · 周倩</option>
+            <option>出库维护 · 陈静</option>
+            <option>出库维护 · 王芳</option>
+            <option>POD调度 · 李航</option>
+            <option>POD调度 · 赵敏</option>
+            <option>报价组 · 周敏</option>
+            <option>报价组 · 王磊</option>
+            <option>报价组 · 陈欣</option>
+            <option>报价组 · 林涛</option>
+        </select>
+      </div>
+      <div class="filter-ops">
+        <button type="button" class="btn ghost" id="btnExportTail" title="按地址主档事实字段导出：出库事实 + 签收事实">导出尾程事实</button>
+        <button type="button" class="btn ghost" id="btnExportQuote" title="按地址主档报价事实字段导出，仅含报价核实">导出报价事实</button>
+        <button type="button" class="btn" id="btnReset">重置</button>
+        <button type="button" class="btn primary" id="btnQuery">查询</button>
+      </div>
+    </section>
+
+    <section class="health" id="health">
+      <div class="health-main">
+        <div class="k">运营健康度 · 综合达成</div>
+        <b id="kpiHealth">87.1%</b>
+        <div class="desc">完整 / 准确 / 准点等权均值 · POD 调度维度独立考核 · 目标线 90%</div>
+      </div>
+      <div class="health-chip warn">
+        <div class="k">5 项维护完整率</div>
+        <b class="warn" id="kpiFull">82.6%</b>
+        <div class="desc" id="kpiFullSub">应录 1,860 · 完整 1,536</div>
+      </div>
+      <div class="health-chip good">
+        <div class="k">5 项维护准确率</div>
+        <b class="ok" id="kpiAcc">91.2%</b>
+        <div class="desc" id="kpiAccSub">可比对 1,420 · 未改 1,295</div>
+      </div>
+      <div class="health-chip warn">
+        <div class="k">派送准点率</div>
+        <b class="warn" id="kpiOntime">87.4%</b>
+        <div class="desc" id="kpiOntimeSub">签收 1,310 · 准点 1,145</div>
+      </div>
+      <div class="health-chip good">
+        <div class="k">POD 尾板费准确率</div>
+        <b class="ok" id="kpiPodTail">91.1%</b>
+        <div class="desc" id="kpiPodTailSub">可核 530 · 一致 483</div>
+      </div>
+    </section>
+
+    <section class="stage-card">
+      <h2>五项字段完整度</h2>
+      <div class="stage-flow" id="stageFlow"></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="dash-card">
+        <div class="dash-head">
+          <h2>海外仓完整率对比</h2>
+          <span class="hint">按海外仓</span>
+        </div>
+        <div class="bar-list" id="barFull"></div>
+      </div>
+      <div class="dash-card">
+        <div class="dash-head">
+          <h2>准点率 TOP</h2>
+          <span class="hint">出库预约/调度负责 · 签收不考核</span>
+        </div>
+        <div class="rank-list" id="rankOntime"></div>
+      </div>
+    </section>
+
+    <section class="dash-card" id="personBoard">
+      <div class="dash-head">
+        <h2>人员考核 · 出库预约/调度、出库维护 / POD 调度</h2>
+          <span class="hint">完整/准确/准点考出库；出库预约/调度承担完整与准点；POD 调度考尾板与尾板费一致性 · 达标线 90%</span>
+      </div>
+      <div class="grid-2" style="margin:0;padding:12px 16px 16px">
+        <div>
+          <div class="dash-head" style="padding:0 0 12px;border:0">
+            <h2 style="font-size:13px">人员考核 TOP</h2>
+            <span class="hint">按达成率</span>
+          </div>
+          <div class="rank-list" id="rankPerson" style="padding:0"></div>
+        </div>
+        <div>
+          <div class="dash-head" style="padding:0 0 12px;border:0">
+            <h2 style="font-size:13px">角色概览</h2>
+            <span class="hint">达标人数 / 考核人数</span>
+          </div>
+          <div class="bar-list" id="barRole" style="padding:0"></div>
+        </div>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab on" data-tab="person">人员考核</button>
+      <button type="button" class="tab" data-tab="quote">报价核实明细</button>
+      <button type="button" class="tab" data-tab="base">录入底表</button>
+      <button type="button" class="tab" data-tab="full">维护完整率</button>
+      <button type="button" class="tab" data-tab="acc">维护准确率</button>
+      <button type="button" class="tab" data-tab="ontime">派送准点率</button>
+      <button type="button" class="tab" data-tab="pod-tail">POD 尾板费准确率</button>
+    </nav>
+
+    <section class="panel tabs-body">
+      <div class="view on" id="view-person">
+        <div class="panel-hd">
+          <h2>人员考核明细 · 出库预约/调度、出库维护 / POD 调度</h2>
+          <span class="hint">完整率、准点率→出库预约/调度；准确率→出库维护；POD 调度→尾板与尾板费一致；不含报价组</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>责任人</th>
+                <th>角色</th>
+                <th>考核指标</th>
+                <th class="num">应处理</th>
+                <th class="num">达成</th>
+                <th class="num">考核分</th>
+                <th>考核结果</th>
+                <th>说明</th>
+              </tr>
+            </thead>
+            <tbody id="tbPerson"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-quote">
+        <div class="panel-hd">
+          <h2>报价组 · 核实票数明细</h2>
+          <span class="hint">与率类考核维度不同，只统计地址类型核实票，不进上方对比图</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>报价员</th>
+                <th class="num">核实票数</th>
+                <th class="num">其中改动票</th>
+                <th class="num">未改动票</th>
+                <th>最近核实时间</th>
+                <th>说明</th>
+              </tr>
+            </thead>
+            <tbody id="tbQuoteVerify"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-base">
+        <div class="panel-hd">
+          <h2>录入底表 · 按责任人</h2>
+          <span class="hint" id="baseHint">应录入按出库登记时间归属</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>统计时段</th><th>责任人</th><th>角色</th>
+                <th class="num">应录入</th><th class="num">录入比</th>
+                <th class="num">完整票</th><th class="num">录入完整比</th>
+                <th>最近出库登记时间</th><th>最近实际操作记录</th>
+              </tr>
+            </thead>
+            <tbody id="tbBase"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-full">
+        <div class="panel-hd">
+          <h2>维护完整率 · 分字段缺口</h2>
+          <span class="hint">完整 = ①～⑤ 均有值</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>海外仓</th>
+                <th class="num">应录入</th><th class="num">完整票</th><th class="num">完整率</th>
+                <th class="num">缺地址类型</th><th class="num">缺二级</th>
+                <th class="num">缺车型</th><th class="num">缺尾板</th><th class="num">缺时段</th>
+              </tr>
+            </thead>
+            <tbody id="tbFull"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-acc">
+        <div class="panel-hd">
+          <h2>维护准确率 · 出库信息</h2>
+          <span class="hint">考核出库维护：签收相对出库未改=准；签收有改动计出库不准</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>海外仓</th>
+                <th class="num">可比对票</th><th class="num">未变更票</th><th class="num">准确率</th>
+                <th>主要变更字段</th><th class="num">变更票</th>
+              </tr>
+            </thead>
+            <tbody id="tbAcc"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-ontime">
+        <div class="panel-hd">
+          <h2>派送准点率 · 预约时段 vs 签收水印</h2>
+          <span class="hint">考核出库预约/调度；用水印对预约窗判定；签收岗位不考核</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>海外仓</th>
+                <th class="num">签收票</th><th class="num">准点票</th><th class="num">准点率</th>
+              </tr>
+            </thead>
+            <tbody id="tbOntime"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-pod-tail">
+        <div class="panel-hd">
+          <h2>POD 调度 · 尾板与尾板费准确率</h2>
+          <span class="hint">两项均已回写才计入；是否有尾板 = 是否有尾板费为准确，不一致为不准确</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>海外仓</th>
+                <th class="num">可核对票</th><th class="num">一致票</th><th class="num">准确率</th>
+                <th class="num">不一致票</th><th>不一致场景</th>
+              </tr>
+            </thead>
+            <tbody id="tbPodTail"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+  </main>
+</div>
+
+<script src="地址库沉淀-demo-data.js"></script>
+<script>
+(function () {
+  var baseRows = [
+    { period: "2026-W44", owner: "刘洋", role: "出库预约/调度", should: 210, done: 198, full: 172, outPlan: "2026-11-01 09:20", outAct: "2026-11-01 09:48" },
+    { period: "2026-W44", owner: "周倩", role: "出库预约/调度", should: 186, done: 170, full: 148, outPlan: "2026-11-01 10:05", outAct: "2026-11-01 10:32" },
+    { period: "2026-W44", owner: "陈静", role: "出库维护", should: 198, done: 192, full: 181, outPlan: "2026-11-02 14:10", outAct: "2026-11-02 14:40" },
+    { period: "2026-W45", owner: "刘洋", role: "出库预约/调度", should: 224, done: 208, full: 186, outPlan: "2026-11-08 08:55", outAct: "2026-11-08 09:18" },
+    { period: "2026-W45", owner: "周倩", role: "出库预约/调度", should: 201, done: 188, full: 160, outPlan: "2026-11-08 11:20", outAct: "2026-11-08 11:52" },
+    { period: "2026-W46", owner: "刘洋", role: "出库预约/调度", should: 236, done: 220, full: 198, outPlan: "2026-11-15 09:10", outAct: "2026-11-15 09:36" },
+    { period: "2026-W46", owner: "陈静", role: "出库维护", should: 215, done: 210, full: 201, outPlan: "2026-11-16 15:40", outAct: "2026-11-16 16:05" }
+  ];
+  var fullRows = [
+    { wh: "美库", should: 280, full: 246, miss: { t1: 6, t2: 18, truck: 10, tail: 8, slot: 14 } },
+    { wh: "芝森", should: 360, full: 312, miss: { t1: 8, t2: 22, truck: 14, tail: 12, slot: 16 } },
+    { wh: "AA", should: 410, full: 348, miss: { t1: 10, t2: 28, truck: 16, tail: 14, slot: 20 } },
+    { wh: "vim", should: 290, full: 214, miss: { t1: 12, t2: 36, truck: 22, tail: 18, slot: 24 } },
+    { wh: "CJ", should: 260, full: 228, miss: { t1: 5, t2: 14, truck: 9, tail: 7, slot: 11 } },
+    { wh: "T&C", should: 260, full: 188, miss: { t1: 14, t2: 40, truck: 24, tail: 20, slot: 28 } }
+  ];
+  var accRows = [
+    { wh: "美库", both: 220, ok: 208, bias: "尾板、收货时段", chg: 12 },
+    { wh: "芝森", both: 280, ok: 262, bias: "二级类型", chg: 18 },
+    { wh: "AA", both: 310, ok: 284, bias: "地址类型、车型", chg: 26 },
+    { wh: "vim", both: 210, ok: 178, bias: "二级类型、尾板", chg: 32 },
+    { wh: "CJ", both: 200, ok: 186, bias: "车型", chg: 14 },
+    { wh: "T&C", both: 200, ok: 177, bias: "地址类型、时段", chg: 23 }
+  ];
+  var ontimeRows = [
+    { wh: "美库", pod: 210, on: 192, early: 8, late: 10, noslot: 6 },
+    { wh: "芝森", pod: 265, on: 238, early: 12, late: 15, noslot: 8 },
+    { wh: "AA", pod: 290, on: 255, early: 14, late: 21, noslot: 10 },
+    { wh: "vim", pod: 198, on: 158, early: 11, late: 29, noslot: 14 },
+    { wh: "CJ", pod: 185, on: 170, early: 6, late: 9, noslot: 5 },
+    { wh: "T&C", pod: 162, on: 132, early: 9, late: 21, noslot: 12 }
+  ];
+  // POD 调度考核：是否有尾板与是否有尾板费均有明确是/否时才计入；两者一致=准确。
+  // 源数据仍分列保存；本指标只考核其一致性，不改动原有出库三项率与综合健康度。
+  var podTailRows = [
+    { wh: "美库", should: 120, hit: 112, mismatch: 8, bias: "有尾板无尾板费 5；无尾板有尾板费 3" },
+    { wh: "芝森", should: 110, hit: 101, mismatch: 9, bias: "有尾板无尾板费 6；无尾板有尾板费 3" },
+    { wh: "AA", should: 95, hit: 86, mismatch: 9, bias: "有尾板无尾板费 4；无尾板有尾板费 5" },
+    { wh: "vim", should: 80, hit: 70, mismatch: 10, bias: "有尾板无尾板费 7；无尾板有尾板费 3" },
+    { wh: "CJ", should: 65, hit: 60, mismatch: 5, bias: "有尾板无尾板费 3；无尾板有尾板费 2" },
+    { wh: "T&C", should: 60, hit: 54, mismatch: 6, bias: "有尾板无尾板费 4；无尾板有尾板费 2" }
+  ];
+  // 人员考核：完整率/准确率/准点率考出库；POD 调度考尾板与尾板费一致性。
+  // 出库预约与出库调度合并为一个角色，完整率和准点率仍按各自业务时间独立考核。
+  var personRows = [
+    { name: "刘洋", role: "出库预约/调度", metric: "录入完整率", should: 670, hit: 556, note: "5 项齐全票 / 应录入 · 按出库登记时间" },
+    { name: "刘洋", role: "出库预约/调度", metric: "派送准点率", should: 670, hit: 586, note: "签收水印落入预约窗 / 签收票 · 按签收登记时间" },
+    { name: "周倩", role: "出库预约/调度", metric: "录入完整率", should: 387, hit: 308, note: "5 项齐全票 / 应录入 · 按出库登记时间" },
+    { name: "周倩", role: "出库预约/调度", metric: "派送准点率", should: 640, hit: 559, note: "签收水印落入预约窗 / 签收票 · 按签收登记时间" },
+    { name: "陈静", role: "出库维护", metric: "维护准确率", should: 413, hit: 382, note: "签收相对出库未变更 / 可比对 · 签收改动计出库不准" },
+    { name: "王芳", role: "出库维护", metric: "维护准确率", should: 286, hit: 241, note: "签收相对出库未变更 / 可比对 · 签收改动计出库不准" },
+    { name: "李航", role: "POD调度", metric: "尾板/尾板费准确率", should: 284, hit: 258, note: "是否有尾板 = 是否有尾板费；不一致计不准确" },
+    { name: "赵敏", role: "POD调度", metric: "尾板/尾板费准确率", should: 246, hit: 225, note: "是否有尾板 = 是否有尾板费；不一致计不准确" }
+  ];
+  // 报价组核实票（独立明细表，不进对比图）
+  var quoteVerifyRows = [
+    { name: "周敏", count: 96, changed: 38, unchanged: 58, lastAt: "2026-11-28 17:20", note: "地址类型核实确认票数" },
+    { name: "王磊", count: 84, changed: 41, unchanged: 43, lastAt: "2026-11-28 16:05", note: "地址类型核实确认票数" },
+    { name: "陈欣", count: 71, changed: 22, unchanged: 49, lastAt: "2026-11-27 18:40", note: "地址类型核实确认票数" },
+    { name: "林涛", count: 63, changed: 19, unchanged: 44, lastAt: "2026-11-27 15:12", note: "地址类型核实确认票数" }
+  ];
+  // 票级达标明细（演示）：供看板考核口径示例使用。
+  var ticketDetails = [
+    { no: "CUS-202611-1001", metric: "维护完整率", wh: "美库", owner: "刘洋", role: "出库预约/调度", pass: true, reason: "5 项齐全", at: "2026-11-03 09:40", actAt: "2026-11-03 10:02", miss: "—" },
+    { no: "CUS-202611-1008", metric: "维护完整率", wh: "美库", owner: "刘洋", role: "出库预约/调度", pass: false, reason: "缺收货时段", at: "2026-11-03 10:12", actAt: "2026-11-03 10:40", miss: "收货时段" },
+    { no: "CUS-202611-1022", metric: "维护完整率", wh: "芝森", owner: "周倩", role: "出库预约/调度", pass: true, reason: "5 项齐全", at: "2026-11-04 14:05", actAt: "2026-11-04 14:28", miss: "—" },
+    { no: "CUS-202611-1035", metric: "维护完整率", wh: "vim", owner: "周倩", role: "出库预约/调度", pass: false, reason: "缺二级类型、缺尾板", at: "2026-11-05 11:28", actAt: "2026-11-05 11:55", miss: "二级类型;尾板情况" },
+    { no: "CUS-202611-1102", metric: "维护准确率", wh: "美库", owner: "陈静", role: "出库维护", pass: true, reason: "签收相对出库未变更", at: "2026-11-06 16:20", actAt: "2026-11-06 16:20", miss: "—" },
+    { no: "CUS-202611-1118", metric: "维护准确率", wh: "AA", owner: "陈静", role: "出库维护", pass: false, reason: "签收改地址类型、车型→出库不准", at: "2026-11-07 09:55", actAt: "2026-11-07 09:55", miss: "地址类型;建议车型" },
+    { no: "CUS-202611-1130", metric: "维护准确率", wh: "T&C", owner: "王芳", role: "出库维护", pass: false, reason: "签收改收货时段→出库不准", at: "2026-11-08 13:40", actAt: "2026-11-08 13:40", miss: "收货时段" },
+    { no: "CUS-202611-1144", metric: "维护准确率", wh: "CJ", owner: "王芳", role: "出库维护", pass: true, reason: "签收相对出库未变更", at: "2026-11-08 15:10", actAt: "2026-11-08 15:10", miss: "—" },
+    { no: "CUS-202611-1201", metric: "派送准点率", wh: "美库", owner: "刘洋", role: "出库预约/调度", pass: true, reason: "签收落入预约窗（考出库预约/调度）", at: "2026-11-10 10:30", actAt: "2026-11-10 10:30", miss: "—" },
+    { no: "CUS-202611-1215", metric: "派送准点率", wh: "vim", owner: "周倩", role: "出库预约/调度", pass: false, reason: "迟到 42 分钟（考出库预约/调度）", at: "2026-11-11 17:05", actAt: "2026-11-11 17:05", miss: "迟到" },
+    { no: "CUS-202611-1228", metric: "派送准点率", wh: "AA", owner: "刘洋", role: "出库预约/调度", pass: false, reason: "早到未预约确认（考出库预约/调度）", at: "2026-11-12 08:20", actAt: "2026-11-12 08:20", miss: "早到" },
+    { no: "CUS-202611-1240", metric: "派送准点率", wh: "CJ", owner: "周倩", role: "出库预约/调度", pass: true, reason: "签收落入预约窗（考出库预约/调度）", at: "2026-11-13 14:48", actAt: "2026-11-13 14:48", miss: "—" },
+    { no: "CUS-202611-1266", metric: "POD尾板费准确率", wh: "美库", owner: "李航", role: "POD调度", tailboard: "是", tailboardFee: "是", pass: true, reason: "是否有尾板=是，是否有尾板费=是，一致", at: "2026-11-15 11:20", actAt: "—", miss: "—", podAt: "2026-11-16 09:12" },
+    { no: "CUS-202611-1278", metric: "POD尾板费准确率", wh: "芝森", owner: "李航", role: "POD调度", tailboard: "是", tailboardFee: "否", pass: false, reason: "是否有尾板=是，是否有尾板费=否，不一致", at: "2026-11-16 14:35", actAt: "—", miss: "尾板费", podAt: "2026-11-17 10:08" },
+    { no: "CUS-202611-1292", metric: "POD尾板费准确率", wh: "AA", owner: "赵敏", role: "POD调度", tailboard: "否", tailboardFee: "否", pass: true, reason: "是否有尾板=否，是否有尾板费=否，一致", at: "2026-11-18 10:40", actAt: "—", miss: "—", podAt: "2026-11-19 08:56" },
+    { no: "CUS-202611-1306", metric: "POD尾板费准确率", wh: "vim", owner: "赵敏", role: "POD调度", tailboard: "否", tailboardFee: "是", pass: false, reason: "是否有尾板=否，是否有尾板费=是，不一致", at: "2026-11-19 16:08", actAt: "—", miss: "尾板情况", podAt: "2026-11-20 09:41" }
+  ];
+
+  function pct(a, b) {
+    if (!b) return "—";
+    return (Math.round((a / b) * 1000) / 10).toFixed(1) + "%";
+  }
+  function rateClass(p) {
+    var n = parseFloat(p);
+    if (isNaN(n)) return "";
+    if (n >= 90) return "ok";
+    if (n >= 80) return "warn";
+    return "bad";
+  }
+  function barTone(p) {
+    var n = parseFloat(p);
+    if (n >= 90) return "";
+    if (n >= 80) return "warn";
+    return "bad";
+  }
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function toast(msg) {
+    var n = document.createElement("div");
+    n.className = "toast";
+    n.textContent = msg;
+    document.body.appendChild(n);
+    setTimeout(function () { n.remove(); }, 1400);
+  }
+  function filterWh(rows) {
+    var wh = document.getElementById("fWh").value;
+    return wh ? rows.filter(function (r) { return r.wh === wh; }) : rows.slice();
+  }
+  function filterPerson(rows) {
+    var owner = document.getElementById("fOwner").value;
+    if (!owner) return rows.slice();
+    var name = owner.split("·")[1] ? owner.split("·")[1].trim() : owner;
+    return rows.filter(function (r) { return r.name === name; });
+  }
+  function personScore(r) {
+    if (!r.should) return 0;
+    return (r.hit / r.should) * 100;
+  }
+  function assessResult(score) {
+    if (score >= 90) return { cls: "ok", text: "达标" };
+    if (score >= 85) return { cls: "warn", text: "接近" };
+    return { cls: "bad", text: "未达标" };
+  }
+  function filterQuoteVerify(rows) {
+    var owner = document.getElementById("fOwner").value;
+    if (!owner) return rows.slice();
+    if (owner.indexOf("报价组") < 0) return rows.slice();
+    var name = owner.split("·")[1] ? owner.split("·")[1].trim() : "";
+    return name ? rows.filter(function (r) { return r.name === name; }) : rows.slice();
+  }
+
+  function refreshKpi() {
+    var full = filterWh(fullRows), acc = filterWh(accRows), ot = filterWh(ontimeRows), podTail = filterWh(podTailRows);
+    var sShould = 0, sFull = 0, sBoth = 0, sOk = 0, sPod = 0, sOn = 0, sPodTail = 0, sPodTailOk = 0;
+    var miss = { t1: 0, t2: 0, truck: 0, tail: 0, slot: 0 };
+    full.forEach(function (r) {
+      sShould += r.should; sFull += r.full;
+      miss.t1 += r.miss.t1; miss.t2 += r.miss.t2; miss.truck += r.miss.truck;
+      miss.tail += r.miss.tail; miss.slot += r.miss.slot;
+    });
+    acc.forEach(function (r) { sBoth += r.both; sOk += r.ok; });
+    ot.forEach(function (r) { sPod += r.pod; sOn += r.on; });
+    podTail.forEach(function (r) { sPodTail += r.should; sPodTailOk += r.hit; });
+    var pFull = pct(sFull, sShould), pAcc = pct(sOk, sBoth), pOn = pct(sOn, sPod);
+    var health = ((parseFloat(pFull) + parseFloat(pAcc) + parseFloat(pOn)) / 3).toFixed(1) + "%";
+
+    setChip("kpiFull", "kpiFullSub", pFull, "应录 " + sShould.toLocaleString() + " · 完整 " + sFull.toLocaleString());
+    setChip("kpiAcc", "kpiAccSub", pAcc, "可比对 " + sBoth.toLocaleString() + " · 未改 " + sOk.toLocaleString());
+    setChip("kpiOntime", "kpiOntimeSub", pOn, "签收 " + sPod.toLocaleString() + " · 准点 " + sOn.toLocaleString());
+    setChip("kpiPodTail", "kpiPodTailSub", pct(sPodTailOk, sPodTail), "可核 " + sPodTail.toLocaleString() + " · 一致 " + sPodTailOk.toLocaleString());
+    document.getElementById("kpiHealth").textContent = health;
+
+    renderStages(sShould, miss);
+    renderBars(full);
+    renderRank(ot);
+    renderPersonBoard();
+  }
+
+  function renderQuoteVerify() {
+    var list = filterQuoteVerify(quoteVerifyRows).slice().sort(function (a, b) { return b.count - a.count; });
+    var sum = { count: 0, changed: 0, unchanged: 0 };
+    var html = list.map(function (r) {
+      sum.count += r.count; sum.changed += r.changed; sum.unchanged += r.unchanged;
+      return "<tr><td><b>" + esc(r.name) + "</b></td>" +
+        "<td class='num'><b>" + r.count + "</b></td>" +
+        "<td class='num'>" + r.changed + "</td>" +
+        "<td class='num'>" + r.unchanged + "</td>" +
+        "<td class='mono'>" + esc(r.lastAt) + "</td>" +
+        "<td>" + esc(r.note) + "</td></tr>";
+    }).join("");
+    if (list.length) {
+      html += "<tr class='total'><td>合计</td><td class='num'>" + sum.count + "</td>" +
+        "<td class='num'>" + sum.changed + "</td><td class='num'>" + sum.unchanged + "</td>" +
+        "<td colspan='2'>—</td></tr>";
+    }
+    html = html || "<tr><td colspan='6'>无数据</td></tr>";
+    var a = document.getElementById("tbQuoteVerify");
+    if (a) a.innerHTML = html;
+  }
+
+  function renderPersonBoard() {
+    var rows = filterPerson(personRows).map(function (r) {
+      var score = personScore(r);
+      return Object.assign({}, r, { score: score, result: assessResult(score) });
+    });
+
+    var ranked = rows.slice().sort(function (a, b) { return b.score - a.score; });
+    document.getElementById("rankPerson").innerHTML = ranked.slice(0, 6).map(function (r, i) {
+      var m = i < 3 ? "m" + (i + 1) : "mx";
+      var p = r.score.toFixed(1) + "%";
+      var w2 = Math.min(100, r.score);
+      return "<div class='rank-row'><span class='medal " + m + "'>" + (i + 1) + "</span>" +
+        "<div><span class='rank-name'>" + esc(r.name) + " · " + esc(r.role) + "</span>" +
+        "<span class='rank-track'><span class='rank-fill' style='width:" + w2 + "%'></span></span></div>" +
+        "<div class='rank-val'><b class='" + rateClass(p) + "'>" + p + "</b><em>" + esc(r.metric) + "</em></div></div>";
+    }).join("") || "<div class='rank-row'><span class='rank-name'>无数据</span></div>";
+
+    var roleAgg = {};
+    var resultRank = { ok: 2, warn: 1, bad: 0 };
+    rows.forEach(function (r) {
+      if (!roleAgg[r.role]) roleAgg[r.role] = { people: {} };
+      var current = roleAgg[r.role].people[r.name];
+      if (!current || resultRank[r.result.cls] < resultRank[current]) {
+        roleAgg[r.role].people[r.name] = r.result.cls;
+      }
+    });
+    document.getElementById("barRole").innerHTML = Object.keys(roleAgg).map(function (role) {
+      var a = roleAgg[role];
+      var result = { ok: 0, n: 0 };
+      Object.keys(a.people).forEach(function (name) {
+        result.n += 1;
+        if (a.people[name] === "ok") result.ok += 1;
+      });
+      var okRate = pct(result.ok, result.n);
+      var w = Math.min(100, parseFloat(okRate) || 0);
+      return "<div class='bar-row'><div class='bar-label'>" + esc(role) + "</div>" +
+        "<div class='bar-track'><span class='bar-fill " + barTone(okRate) + "' style='width:" + w + "%'></span></div>" +
+        "<div class='bar-value'>" + result.ok + "/" + result.n + "</div></div>";
+    }).join("") || "<div class='bar-row'><div class='bar-label'>无数据</div></div>";
+
+    document.getElementById("tbPerson").innerHTML = ranked.map(function (r) {
+      var p = r.score.toFixed(1) + "%";
+      return "<tr><td><b>" + esc(r.name) + "</b></td><td>" + esc(r.role) + "</td><td>" + esc(r.metric) + "</td>" +
+        "<td class='num'>" + r.should + "</td><td class='num'>" + r.hit + "</td>" +
+        "<td class='num " + rateClass(p) + "'>" + p + "</td>" +
+        "<td><span class='tag-result " + r.result.cls + "'>" + r.result.text + "</span></td>" +
+        "<td>" + esc(r.note) + "</td></tr>";
+    }).join("") || "<tr><td colspan='8'>无数据</td></tr>";
+
+    renderQuoteVerify();
+  }
+
+  function setChip(id, subId, p, sub) {
+    var el = document.getElementById(id);
+    el.textContent = p;
+    el.className = rateClass(p);
+    document.getElementById(subId).textContent = sub;
+    var chip = el.closest(".health-chip");
+    if (chip) {
+      chip.classList.remove("good", "warn");
+      var rc = rateClass(p);
+      if (rc === "ok") chip.classList.add("good");
+      else if (rc === "warn" || rc === "bad") chip.classList.add("warn");
+    }
+  }
+
+  function renderStages(should, miss) {
+    var fields = [
+      { name: "地址类型", miss: miss.t1, must: true },
+      { name: "二级类型", miss: miss.t2, must: false },
+      { name: "建议车型", miss: miss.truck, must: true },
+      { name: "尾板情况", miss: miss.tail, must: true },
+      { name: "收货时段", miss: miss.slot, must: false }
+    ];
+    document.getElementById("stageFlow").innerHTML = fields.map(function (f) {
+      var rate = should ? ((should - f.miss) / should) * 100 : 0;
+      var cls = rate >= 90 ? "good" : (rate >= 80 ? "warn" : "bad");
+      return "<div class='stage " + cls + "'><i></i><b>" + esc(f.name) + (f.must ? " *" : "") + "</b><small>完整 " + rate.toFixed(1) + "% · 缺 " + f.miss + "</small></div>";
+    }).join("");
+  }
+
+  function renderBars(rows) {
+    document.getElementById("barFull").innerHTML = rows.map(function (r) {
+      var p = pct(r.full, r.should);
+      var w = Math.min(100, parseFloat(p) || 0);
+      return "<div class='bar-row'><div class='bar-label'>" + esc(r.wh) + "</div>" +
+        "<div class='bar-track'><span class='bar-fill " + barTone(p) + "' style='width:" + w + "%'></span></div>" +
+        "<div class='bar-value " + rateClass(p) + "'>" + p + "</div></div>";
+    }).join("") || "<div class='bar-row'><div class='bar-label muted'>无数据</div></div>";
+  }
+
+  function renderRank(rows) {
+    var sorted = rows.slice().sort(function (a, b) {
+      return (b.on / (b.pod || 1)) - (a.on / (a.pod || 1));
+    });
+    document.getElementById("rankOntime").innerHTML = sorted.map(function (r, i) {
+      var p = pct(r.on, r.pod);
+      var w = Math.min(100, parseFloat(p) || 0);
+      var m = i < 3 ? "m" + (i + 1) : "mx";
+      return "<div class='rank-row'><span class='medal " + m + "'>" + (i + 1) + "</span>" +
+        "<div><span class='rank-name'>" + esc(r.wh) + "</span>" +
+        "<span class='rank-track'><span class='rank-fill' style='width:" + w + "%'></span></span></div>" +
+        "<div class='rank-val'><b class='" + rateClass(p) + "'>" + p + "</b><em>" + r.on + " / " + r.pod + "</em></div></div>";
+    }).join("");
+  }
+
+  function renderBase() {
+    var owner = document.getElementById("fOwner").value;
+    var grain = document.getElementById("fGrain").value;
+    var rows = baseRows;
+    if (owner) {
+      var name = owner.split("·")[1] ? owner.split("·")[1].trim() : owner;
+      rows = rows.filter(function (r) { return r.owner === name; });
+    }
+    var label = grain === "day" ? "日" : (grain === "month" ? "月" : "周");
+    document.getElementById("baseHint").textContent = "粒度：" + label + " · 责任人按账号操作人";
+    var sShould = 0, sDone = 0, sFull = 0;
+    var html = rows.map(function (r) {
+      sShould += r.should; sDone += r.done; sFull += r.full;
+      var enter = pct(r.done, r.should), full = pct(r.full, r.should);
+      return "<tr><td class='mono'>" + esc(r.period) + "</td><td>" + esc(r.owner) + "</td><td>" + esc(r.role) + "</td>" +
+        "<td class='num'>" + r.done + "/" + r.should + "</td>" +
+        "<td class='num " + rateClass(enter) + "'>" + enter + "</td>" +
+        "<td class='num'>" + r.full + "</td><td class='num " + rateClass(full) + "'>" + full + "</td>" +
+        "<td class='mono'>" + esc(r.outPlan) + "</td><td class='mono'>" + esc(r.outAct) + "</td></tr>";
+    }).join("");
+    html += "<tr class='total'><td colspan='3'>合计</td><td class='num'>" + sDone + "/" + sShould + "</td>" +
+      "<td class='num " + rateClass(pct(sDone, sShould)) + "'>" + pct(sDone, sShould) + "</td>" +
+      "<td class='num'>" + sFull + "</td><td class='num " + rateClass(pct(sFull, sShould)) + "'>" + pct(sFull, sShould) + "</td>" +
+      "<td colspan='2'>—</td></tr>";
+    document.getElementById("tbBase").innerHTML = html || "<tr><td colspan='9'>无数据</td></tr>";
+  }
+
+  function renderFull() {
+    var rows = filterWh(fullRows);
+    var sShould = 0, sFull = 0;
+    var html = rows.map(function (r) {
+      sShould += r.should; sFull += r.full;
+      var p = pct(r.full, r.should);
+      return "<tr><td><b>" + esc(r.wh) + "</b></td><td class='num'>" + r.should + "</td><td class='num'>" + r.full + "</td>" +
+        "<td class='num " + rateClass(p) + "'>" + p + "</td>" +
+        "<td class='num'>" + r.miss.t1 + "</td><td class='num'>" + r.miss.t2 + "</td>" +
+        "<td class='num'>" + r.miss.truck + "</td><td class='num'>" + r.miss.tail + "</td><td class='num'>" + r.miss.slot + "</td></tr>";
+    }).join("");
+    html += "<tr class='total'><td>合计</td><td class='num'>" + sShould + "</td><td class='num'>" + sFull + "</td>" +
+      "<td class='num " + rateClass(pct(sFull, sShould)) + "'>" + pct(sFull, sShould) + "</td><td colspan='5'>—</td></tr>";
+    document.getElementById("tbFull").innerHTML = html;
+  }
+
+  function renderAcc() {
+    var rows = filterWh(accRows);
+    var sBoth = 0, sOk = 0, sChg = 0;
+    var html = rows.map(function (r) {
+      sBoth += r.both; sOk += r.ok; sChg += r.chg;
+      var p = pct(r.ok, r.both);
+      return "<tr><td><b>" + esc(r.wh) + "</b></td><td class='num'>" + r.both + "</td><td class='num'>" + r.ok + "</td>" +
+        "<td class='num " + rateClass(p) + "'>" + p + "</td><td>" + esc(r.bias) + "</td><td class='num'>" + r.chg + "</td></tr>";
+    }).join("");
+    html += "<tr class='total'><td>合计</td><td class='num'>" + sBoth + "</td><td class='num'>" + sOk + "</td>" +
+      "<td class='num " + rateClass(pct(sOk, sBoth)) + "'>" + pct(sOk, sBoth) + "</td><td>—</td><td class='num'>" + sChg + "</td></tr>";
+    document.getElementById("tbAcc").innerHTML = html;
+  }
+
+  function renderOntime() {
+    var rows = filterWh(ontimeRows);
+    var sPod = 0, sOn = 0;
+    var html = rows.map(function (r) {
+      sPod += r.pod; sOn += r.on;
+      var p = pct(r.on, r.pod);
+      return "<tr><td><b>" + esc(r.wh) + "</b></td><td class='num'>" + r.pod + "</td><td class='num'>" + r.on + "</td>" +
+        "<td class='num " + rateClass(p) + "'>" + p + "</td></tr>";
+    }).join("");
+    html += "<tr class='total'><td>合计</td><td class='num'>" + sPod + "</td><td class='num'>" + sOn + "</td>" +
+      "<td class='num " + rateClass(pct(sOn, sPod)) + "'>" + pct(sOn, sPod) + "</td></tr>";
+    document.getElementById("tbOntime").innerHTML = html;
+  }
+
+  function renderPodTail() {
+    var rows = filterWh(podTailRows);
+    var sShould = 0, sHit = 0, sMismatch = 0;
+    var html = rows.map(function (r) {
+      sShould += r.should; sHit += r.hit; sMismatch += r.mismatch;
+      var p = pct(r.hit, r.should);
+      return "<tr><td><b>" + esc(r.wh) + "</b></td><td class='num'>" + r.should + "</td><td class='num'>" + r.hit + "</td>" +
+        "<td class='num " + rateClass(p) + "'>" + p + "</td><td class='num'>" + r.mismatch + "</td><td>" + esc(r.bias) + "</td></tr>";
+    }).join("");
+    html += "<tr class='total'><td>合计</td><td class='num'>" + sShould + "</td><td class='num'>" + sHit + "</td>" +
+      "<td class='num " + rateClass(pct(sHit, sShould)) + "'>" + pct(sHit, sShould) + "</td><td class='num'>" + sMismatch + "</td><td>—</td></tr>";
+    document.getElementById("tbPodTail").innerHTML = html;
+  }
+
+  function filterTickets(rows) {
+    var wh = document.getElementById("fWh").value;
+    var owner = document.getElementById("fOwner").value;
+    var name = owner && owner.split("·")[1] ? owner.split("·")[1].trim() : owner;
+    return rows.filter(function (r) {
+      if (wh && r.wh !== wh) return false;
+      if (name && r.owner !== name) return false;
+      return true;
+    });
+  }
+
+  function passSummaryFromAgg() {
+    var full = filterWh(fullRows), acc = filterWh(accRows), ot = filterWh(ontimeRows), podTail = filterWh(podTailRows);
+    var sShould = 0, sFull = 0, sBoth = 0, sOk = 0, sPod = 0, sOn = 0, sPodTail = 0, sPodTailOk = 0;
+    full.forEach(function (r) { sShould += r.should; sFull += r.full; });
+    acc.forEach(function (r) { sBoth += r.both; sOk += r.ok; });
+    ot.forEach(function (r) { sPod += r.pod; sOn += r.on; });
+    podTail.forEach(function (r) { sPodTail += r.should; sPodTailOk += r.hit; });
+    return [
+      { metric: "维护完整率", total: sShould, pass: sFull, fail: Math.max(0, sShould - sFull), rule: "5 项齐全=达标；缺任一项=不达标" },
+      { metric: "维护准确率", total: sBoth, pass: sOk, fail: Math.max(0, sBoth - sOk), rule: "考出库维护：签收相对出库未改=达标；签收有改=出库不准；签收岗位不考核" },
+      { metric: "派送准点率", total: sPod, pass: sOn, fail: Math.max(0, sPod - sOn), rule: "考出库预约/调度：签收水印落入预约窗=达标；签收岗位不考核" },
+      { metric: "POD尾板费准确率", total: sPodTail, pass: sPodTailOk, fail: Math.max(0, sPodTail - sPodTailOk), rule: "考POD调度：是否有尾板与是否有尾板费均有明确值时，两者一致=准确；不一致=不准确" }
+    ];
+  }
+
+
+  function csvEscape(v) {
+    var s = String(v == null ? "" : v);
+    if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+  function nowStamp() {
+    var d = new Date();
+    function p(n) { return n < 10 ? "0" + n : "" + n; }
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " +
+      p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+  function exportFilterMeta() {
+    var start = document.getElementById("fStart").value;
+    var end = document.getElementById("fEnd").value;
+    var grainMap = { day: "日", week: "周", month: "月" };
+    return {
+      start: start,
+      end: end,
+      grain: grainMap[document.getElementById("fGrain").value] || "周",
+      wh: document.getElementById("fWh").value || "全部",
+      owner: document.getElementById("fOwner").value || "全部"
+    };
+  }
+  function pushFilterBlock(lines, meta) {
+    lines.push("【0-筛选条件】字段,取值");
+    lines.push("统计区间," + csvEscape(meta.start + " ~ " + meta.end));
+    lines.push("统计粒度," + csvEscape(meta.grain));
+    lines.push("海外仓," + csvEscape(meta.wh));
+    lines.push("责任人," + csvEscape(meta.owner));
+    lines.push("导出时间," + csvEscape(nowStamp()));
+    lines.push("");
+  }
+  function downloadCsv(filename, lines, toastMsg) {
+    var bom = "\uFEFF";
+    var blob = new Blob([bom + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+    if (toastMsg) toast(toastMsg);
+  }
+  function factValue(v) {
+    return v == null || v === "" ? "—" : String(v);
+  }
+  function factSourceLabel(src) {
+    return ({ both: "出库+签收", out: "仅出库", pod: "仅签收", fix: "档案补录", quote: "报价核实" })[src] || factValue(src);
+  }
+  function factMoney(v) {
+    if (v == null || v === "") return "—";
+    return String(v).replace(/^\s*(USD|CNY)\s*/i, "").trim() || "—";
+  }
+  function masterFee(ticket, type) {
+    var pod = ticket && ticket.pod;
+    if (!pod) return null;
+    var fees = pod.fees || [];
+    for (var i = 0; i < fees.length; i++) {
+      var fee = fees[i] || {};
+      var name = String(fee.name || fee.feeName || "");
+      var code = String(fee.code || fee.feeCode || "").toUpperCase();
+      var matches = type === "tail"
+        ? (name.indexOf("升降台费用") >= 0 || name === "升降台费" || name.indexOf("尾板费") >= 0)
+        : (code === "W15" || name === "待时费" || name.indexOf("等时") >= 0);
+      if (matches) return { amount: fee.amt || fee.amount || "有", settleAt: fee.settleAt || fee.writeOffAt || fee.verifiedAt || "" };
+    }
+    if (type === "tail" && (pod.tailFeeAmt != null || pod.liftFeeAmt != null)) {
+      return { amount: pod.tailFeeAmt || pod.liftFeeAmt, settleAt: pod.tailFeeSettleAt || pod.liftFeeSettleAt || "" };
+    }
+    if (type === "wait" && pod.waitFee) {
+      return { amount: pod.waitFee.amt || "有", settleAt: pod.waitFee.settleAt || "" };
+    }
+    if (type === "wait" && pod.wait === "否") return { amount: "无", settleAt: "" };
+    return null;
+  }
+  function masterFactRows() {
+    var rows = [];
+    var masters = Array.isArray(window.ADDR_LIB_DEMO_ROWS) ? window.ADDR_LIB_DEMO_ROWS : [];
+    masters.forEach(function (addr) {
+      (addr.tickets || []).forEach(function (ticket) { rows.push({ addr: addr, ticket: ticket }); });
+    });
+    return rows;
+  }
+  function factTime(ticket, scope) {
+    var out = ticket.out || {};
+    var pod = ticket.pod || {};
+    if (scope === "quote") return ticket.quoteRegisteredAt || ticket.quoteAt || ticket.at || "";
+    if (scope === "out") return out.registeredAt || out.at || ticket.outRegisteredAt || ticket.outAt || "";
+    if (scope === "pod") return pod.registeredAt || pod.at || ticket.podRegisteredAt || ticket.podAt || "";
+    return ticket.at || "";
+  }
+  function inStatisticPeriod(time) {
+    var start = document.getElementById("fStart").value;
+    var end = document.getElementById("fEnd").value;
+    var value = String(time || "");
+    if (!value) return false;
+    return (!start || value >= start) && (!end || value <= end + " 23:59:59");
+  }
+  function exportEmpty(lines, size, message) {
+    var row = [];
+    for (var i = 0; i < size; i++) row.push(i === 0 ? message : "—");
+    lines.push(row.map(csvEscape).join(","));
+  }
+  /** 尾程明细：只导出地址主档中出库与签收两类事实。 */
+  function exportTailCsv() {
+    var facts = masterFactRows();
+    var outbound = facts.filter(function (row) {
+      return row.ticket.src !== "quote" && row.ticket.out && inStatisticPeriod(factTime(row.ticket, "out"));
+    });
+    var signed = facts.filter(function (row) {
+      return row.ticket.src !== "quote" && row.ticket.pod && inStatisticPeriod(factTime(row.ticket, "pod"));
+    });
+    var lines = [];
+
+    lines.push("私卡尾端派送看板·尾程事实明细导出");
+    lines.push("说明,数据来自地址主档事实列表；仅含出库与签收事实，不含报价核实、看板汇总和录入底表");
+    lines.push("版本,V3");
+    lines.push("统计区间," + csvEscape(document.getElementById("fStart").value + " ~ " + document.getElementById("fEnd").value));
+    lines.push("时间口径,出库按出库登记时间；签收按签收登记时间");
+    lines.push("导出时间," + csvEscape(nowStamp()));
+    lines.push("");
+
+    lines.push("【1-出库事实数据】运单号,地址编号,标准化地址,来源,一级场景,二级场景,建议车型,是否有尾板,收货时段,预计送达时间,出库登记时间,登记人,说明");
+    outbound.forEach(function (row) {
+      var t = row.ticket, a = row.addr, o = t.out || {};
+      lines.push([
+        t.no, a.id, a.show, factSourceLabel(t.src), o.l1, o.l2, o.truck, o.tail, o.window,
+        t.eta || o.eta, factTime(t, "out"), t.by, t.note
+      ].map(factValue).map(csvEscape).join(","));
+    });
+    if (!outbound.length) exportEmpty(lines, 13, "当前区间无出库事实");
+    lines.push("");
+
+    lines.push("【2-签收事实数据】运单号,地址编号,标准化地址,来源,签收登记时间,客户特征,等时费(CNY),外景照/视频,尾板费(CNY),尾板费核销时间,登记人,说明");
+    signed.forEach(function (row) {
+      var t = row.ticket, a = row.addr, p = t.pod || {};
+      var waitFee = masterFee(t, "wait");
+      var tailFee = masterFee(t, "tail");
+      lines.push([
+        t.no, a.id, a.show, factSourceLabel(t.src), factTime(t, "pod"), (p.cust || []).join("、"),
+        waitFee ? factMoney(waitFee.amount) : "—", p.photos,
+        tailFee ? factMoney(tailFee.amount) : "—", tailFee ? tailFee.settleAt : "—",
+        t.by, t.note
+      ].map(factValue).map(csvEscape).join(","));
+    });
+    if (!signed.length) exportEmpty(lines, 12, "当前区间无签收事实");
+    downloadCsv(
+      "尾端派送-尾程事实-" + (document.getElementById("fStart").value || "all") + ".csv",
+      lines,
+      "已导出尾程事实：出库 " + outbound.length + " 条，签收 " + signed.length + " 条"
+    );
+  }
+  /** 报价明细：只导出地址主档中来源为报价核实的事实。 */
+  function exportQuoteCsv() {
+    var quotes = masterFactRows().filter(function (row) {
+      return row.ticket.src === "quote" && inStatisticPeriod(factTime(row.ticket, "quote"));
+    });
+    var lines = [];
+
+    lines.push("私卡尾端派送看板·报价事实明细导出");
+    lines.push("说明,数据来自地址主档事实列表；仅含来源为报价核实的事实，不含出库与签收");
+    lines.push("版本,V3");
+    lines.push("统计区间," + csvEscape(document.getElementById("fStart").value + " ~ " + document.getElementById("fEnd").value));
+    lines.push("时间口径,报价登记时间");
+    lines.push("导出时间," + csvEscape(nowStamp()));
+    lines.push("");
+
+    lines.push("【1-报价事实数据】运单号,地址编号,标准化地址,一级场景,二级场景,建议车型,预计送达时间,登记人,报价登记时间,说明");
+    quotes.forEach(function (row) {
+      var t = row.ticket, a = row.addr, o = t.out || {};
+      lines.push([
+        t.no, a.id, a.show, o.l1, o.l2, o.truck, t.eta || o.eta, t.by, factTime(t, "quote"), t.note
+      ].map(factValue).map(csvEscape).join(","));
+    });
+    if (!quotes.length) exportEmpty(lines, 10, "当前区间无报价事实");
+
+    downloadCsv(
+      "尾端派送-报价事实-" + (document.getElementById("fStart").value || "all") + ".csv",
+      lines,
+      "已导出报价事实：" + quotes.length + " 条"
+    );
+  }
+  function tableExportTitle(table) {
+    var view = table.closest(".view");
+    var heading = view && view.querySelector(".panel-hd h2");
+    return heading ? heading.textContent.trim() : "当前明细";
+  }
+  function exportCurrentTable(table) {
+    var title = tableExportTitle(table);
+    var lines = [
+      "私卡尾端派送看板·" + title,
+      "导出时间," + csvEscape(nowStamp()),
+      ""
+    ];
+    Array.prototype.slice.call(table.querySelectorAll("tr")).forEach(function (tr) {
+      var cells = Array.prototype.slice.call(tr.querySelectorAll("th,td"));
+      if (!cells.length) return;
+      lines.push(cells.map(function (cell) {
+        return csvEscape(String(cell.innerText || "").replace(/\s*\r?\n\s*/g, " ").trim());
+      }).join(","));
+    });
+    var safeTitle = title.replace(/[\\/:*?"<>|\s·]+/g, "-").replace(/^-+|-+$/g, "") || "当前明细";
+    downloadCsv("尾端派送-" + safeTitle + "-" + (document.getElementById("fStart").value || "all") + ".csv", lines, "已导出当前表：" + title);
+  }
+  function enableTableContextExport() {
+    var menu = document.createElement("div");
+    var activeTable = null;
+    menu.className = "table-export-menu";
+    menu.innerHTML = '<button type="button">导出当前表</button>';
+    document.body.appendChild(menu);
+    function hideMenu() {
+      menu.style.display = "none";
+      activeTable = null;
+    }
+    document.querySelectorAll(".tabs-body table").forEach(function (table) {
+      table.title = "右键导出当前表";
+      var view = table.closest(".view");
+      var header = view && view.querySelector(".panel-hd");
+      if (header && !header.querySelector(".table-export-tip")) {
+        var tip = document.createElement("span");
+        tip.className = "table-export-tip";
+        tip.textContent = "右键导出当前表";
+        var hint = header.querySelector(".hint");
+        if (hint) hint.appendChild(tip);
+        else header.appendChild(tip);
+      }
+    });
+    document.addEventListener("contextmenu", function (event) {
+      var table = event.target.closest ? event.target.closest(".tabs-body table") : null;
+      if (!table) return;
+      event.preventDefault();
+      activeTable = table;
+      menu.style.display = "block";
+      menu.style.left = Math.min(event.clientX, window.innerWidth - menu.offsetWidth - 8) + "px";
+      menu.style.top = Math.min(event.clientY, window.innerHeight - menu.offsetHeight - 8) + "px";
+    });
+    menu.querySelector("button").addEventListener("click", function () {
+      if (activeTable) exportCurrentTable(activeTable);
+      hideMenu();
+    });
+    document.addEventListener("click", function (event) {
+      if (!menu.contains(event.target)) hideMenu();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") hideMenu();
+    });
+    document.addEventListener("scroll", hideMenu, true);
+  }
+
+  function renderAll() {
+    refreshKpi();
+    renderBase();
+    renderFull();
+    renderAcc();
+    renderOntime();
+    renderPodTail();
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll(".tab").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-tab") === name);
+    });
+    document.querySelectorAll(".view").forEach(function (v) {
+      v.classList.toggle("on", v.id === "view-" + name);
+    });
+  }
+
+  document.querySelectorAll(".tab").forEach(function (btn) {
+    btn.addEventListener("click", function () { switchTab(btn.getAttribute("data-tab")); });
+  });
+  document.querySelectorAll("#grainSeg button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll("#grainSeg button").forEach(function (b) { b.classList.remove("on"); });
+      btn.classList.add("on");
+      document.getElementById("fGrain").value = btn.getAttribute("data-v");
+      renderBase();
+    });
+  });
+
+  function doQuery() {
+    renderAll();
+    toast("已按当前条件刷新");
+  }
+  document.getElementById("btnQuery").addEventListener("click", doQuery);
+  document.getElementById("btnExportTail").addEventListener("click", exportTailCsv);
+  document.getElementById("btnExportQuote").addEventListener("click", exportQuoteCsv);
+  enableTableContextExport();
+  document.getElementById("btnReset").addEventListener("click", function () {
+    document.getElementById("fGrain").value = "week";
+    document.querySelectorAll("#grainSeg button").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-v") === "week");
+    });
+    document.getElementById("fStart").value = "2026-01-01";
+    document.getElementById("fEnd").value = "2026-12-31";
+    document.getElementById("fWh").value = "";
+    document.getElementById("fOwner").value = "";
+    renderAll();
+    toast("已重置");
+  });
+
+  var fxText = {
+    "运营健康度 · 综合达成": "取值：完整率、准确率、准点率三个页头指标等权平均。POD 调度尾板费准确率为独立人员考核维度，不混入本综合分。\n公式：(完整率 + 准确率 + 准点率) ÷ 3\n目标线 90%。",
+    "5 项维护完整率": "取值：出库应录入票中，五项字段（地址类型、二级、车型、尾板、收货时段）均有值计完整。\n公式：完整票 ÷ 应录入票 × 100%",
+    "5 项维护准确率": "取值：考出库信息维护；可比对票中签收相对出库未变更。签收有改动计为出库不准；按出库登记时间归属；签收岗位不考核。\n公式：未变更票 ÷ 可比对票 × 100%",
+    "派送准点率": "取值：考出库预约/调度；签收水印落入预约窗计准点；按签收登记时间归属；签收岗位不考核。\n公式：准点票 ÷ 签收票 × 100%",
+    "POD 尾板费准确率": "取值：POD 调度完成核对且「是否有尾板」「是否有尾板费」均有明确是/否的票。两项相同计准确，不同计不准确；空值不进入分母；按签收登记时间归属。\n公式：一致票 ÷ 可核对票 × 100%",
+    "地址类型": "取值：五项之一；出库一级场景有值。\n公式：有值票 ÷ 应录入；完整度 = (应录入 − 缺票) ÷ 应录入",
+    "二级类型": "取值：五项之一；出库二级场景有值。\n公式：有值票 ÷ 应录入",
+    "建议车型": "取值：五项之一；出库建议/派送车型有值。\n公式：有值票 ÷ 应录入",
+    "尾板情况": "取值：五项之一；出库尾板是/否已勾选。\n公式：有值票 ÷ 应录入",
+    "收货时段": "取值：五项之一；出库收货时段有值。\n公式：有值票 ÷ 应录入",
+    "海外仓完整率对比": "取值：各海外仓完整票 / 应录入。\n公式：完整率 = 完整票 ÷ 应录入票",
+    "准点率 TOP": "取值：各仓签收准点率，按高到低。\n公式：准点票 ÷ 签收票",
+    "人员考核 · 出库预约/调度、出库维护 / POD 调度": "取值：完整率、准点率→出库预约/调度；准确率→出库维护；POD 调度→尾板与尾板费一致性；达标线 90%。\n公式：考核分 = 达成 ÷ 应处理 × 100%",
+    "应处理": "取值：该责任人周期内应考核票数（出库预约/调度：完整率=应录入、准点率=签收票；出库维护=可比对；POD调度=两项均有明确是/否的可核对票）。\n公式：COUNT(应处理票)",
+    "达成": "取值：满足主指标的票数（完整、准确、准点或POD尾板费一致）。\n公式：COUNT(达成票)",
+    "考核分": "取值：主指标达成率。\n公式：达成 ÷ 应处理 × 100%",
+    "核实票数": "取值：报价员完成地址类型核实确认的票数（只计数，不进率对比）。\n公式：COUNT(核实确认票)",
+    "其中改动票": "取值：核实确认时相对原值发生改动的票。\n公式：COUNT(核实 ∧ 有改动)",
+    "未改动票": "取值：核实确认且字段未改。\n公式：核实票数 − 其中改动票",
+    "应录入": "取值：列展示「实际录入/应录入」；分母为按出库登记时间归属的应录入票。\n公式：实际录入 / 应录入（展示）；录入比 = 实际 ÷ 应录入",
+    "录入比": "取值：实际录入占应录入。\n公式：实际录入 ÷ 应录入 × 100%",
+    "完整票": "取值：五项字段齐全的票。\n公式：COUNT(五项齐全)",
+    "录入完整比": "取值：完整票占应录入。\n公式：完整票 ÷ 应录入 × 100%",
+    "完整率": "取值：同页头五项维护完整率，按仓汇总。\n公式：完整票 ÷ 应录入 × 100%",
+    "准确率": "取值：同页头五项维护准确率，按仓汇总。\n公式：未变更票 ÷ 可比对票 × 100%",
+    "准点率": "取值：同页头派送准点率，按仓汇总。\n公式：准点票 ÷ 签收票 × 100%",
+    "达标票数": "取值：该指标判定为达标的票数。\n公式：COUNT(达标票)",
+    "不达标票数": "取值：该指标判定为不达标的票数。\n公式：COUNT(不达标票)",
+    "达标率": "取值：达标票占比。\n公式：达标票数 ÷ 合计票 × 100%"
+  };
+
+  function fxName(el) {
+    return String((el && el.textContent) || "").replace(/\?/g, "").replace(/\s*\*\s*$/, "").trim();
+  }
+  function fxAdd(el, text, inline) {
+    if (!el || !text || el.querySelector(":scope > .fx-q")) return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "fx-q" + (inline ? " is-inline" : "");
+    b.textContent = "?";
+    b.dataset.fx = text;
+    b.setAttribute("aria-label", "展开公式");
+    el.appendChild(b);
+  }
+  function mountFxHelp() {
+    var main = document.querySelector(".health-main");
+    if (main) {
+      var mk = main.querySelector(".k");
+      fxAdd(mk || main, fxText[fxName(mk)], true);
+    }
+    document.querySelectorAll(".health-chip").forEach(function (el) {
+      var k = el.querySelector(".k");
+      fxAdd(k || el, fxText[fxName(k)], true);
+    });
+    document.querySelectorAll(".stage").forEach(function (el) {
+      fxAdd(el, fxText[fxName(el.querySelector("b"))]);
+    });
+    document.querySelectorAll(".dash-head h2").forEach(function (h2) {
+      fxAdd(h2, fxText[fxName(h2)], true);
+    });
+    document.querySelectorAll(".view thead th").forEach(function (th) {
+      var n = fxName(th);
+      if (!n || !fxText[n] || th.querySelector(":scope > .fx-q")) return;
+      fxAdd(th, fxText[n], true);
+    });
+  }
+  function fxToggle(btn) {
+    var host = btn.closest("th,.health-chip,.health-main,.stage,.pk,.dash-head,.k") || btn.parentElement;
+    if (host && host.classList.contains("k")) host = host.closest(".health-main,.health-chip") || host;
+    var cur = host.querySelector(":scope > .fx-box");
+    document.querySelectorAll(".fx-box").forEach(function (x) { x.remove(); });
+    if (cur) return;
+    var box = document.createElement("div");
+    box.className = "fx-box";
+    box.textContent = btn.dataset.fx;
+    host.appendChild(box);
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest(".fx-q");
+    if (b) {
+      e.stopPropagation();
+      fxToggle(b);
+      return;
+    }
+    if (!e.target.closest(".fx-box")) {
+      document.querySelectorAll(".fx-box").forEach(function (x) { x.remove(); });
+    }
+  }, true);
+
+  var _renderAll = renderAll;
+  renderAll = function () {
+    _renderAll();
+    mountFxHelp();
+  };
+  renderAll();
+})();
+</script>
+</body>
+</html>
