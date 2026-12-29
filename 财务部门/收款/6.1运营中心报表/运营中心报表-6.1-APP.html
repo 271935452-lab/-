@@ -142,6 +142,7 @@
     .filter-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
     .filter-grid label { display: grid; gap: 4px; font-size: 12px; color: var(--sub); }
     .filter-grid label.full { grid-column: 1 / -1; }
+    .roll-range { padding: 6px 8px; border-radius: 8px; background: #eef5ff; color: var(--primary); }
     .filter-grid .req { color: #f56c6c; font-style: normal; margin-right: 2px; }
     .filter-grid input, .filter-grid select { width: 100%; min-width: 0; height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; background: #fff; color: var(--text); }
     .filter-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
@@ -637,9 +638,11 @@
       <aside class="filter-panel" role="dialog" aria-label="筛选条件">
         <div class="head-row"><h2>筛选条件</h2><button class="btn" type="button" id="filterClose">关闭</button></div>
         <div class="filter-grid">
-          <label class="full"><span><i class="req">*</i>年份 <button class="qbtn" type="button" data-formula="yearFilter">?</button></span><select id="filterYear" required aria-required="true"><option value="2026" selected>2026 年</option></select></label>
-          <label class="full"><span>起始月份 <button class="qbtn" type="button" data-formula="monthRange">?</button></span><select id="filterMonthFrom"><option value="">全部</option><option value="1" selected>1月</option><option value="2">2月</option><option value="3">3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12">12月</option></select></label>
-          <label class="full"><span><i class="req">*</i>结束月份 <button class="qbtn" type="button" data-formula="monthRange">?</button></span><select id="filterMonthTo" required aria-required="true"><option value="1">1月</option><option value="2">2月</option><option value="3">3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12" selected>12月</option></select></label>
+          <label class="full"><span>统计方式 <button class="qbtn" type="button" data-formula="roll12">?</button></span><select id="filterMode" aria-label="统计方式"><option value="year" selected>按年</option><option value="roll">近 12 个月</option></select></label>
+          <label class="full" id="rollField" hidden><span><i class="req">*</i>截止年月 <button class="qbtn" type="button" data-formula="roll12">?</button></span><select id="filterRollEnd" aria-required="true" aria-label="截止年月"></select><output class="roll-range" id="rollRange"></output></label>
+          <label class="full" data-year-only><span><i class="req">*</i>年份 <button class="qbtn" type="button" data-formula="yearFilter">?</button></span><select id="filterYear" required aria-required="true"><option value="2026" selected>2026 年</option></select></label>
+          <label class="full" data-year-only><span>起始月份 <button class="qbtn" type="button" data-formula="monthRange">?</button></span><select id="filterMonthFrom"><option value="">全部</option><option value="1" selected>1月</option><option value="2">2月</option><option value="3">3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12">12月</option></select></label>
+          <label class="full" data-year-only><span><i class="req">*</i>结束月份 <button class="qbtn" type="button" data-formula="monthRange">?</button></span><select id="filterMonthTo" required aria-required="true"><option value="1">1月</option><option value="2">2月</option><option value="3">3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12" selected>12月</option></select></label>
           <label class="full">周期性下单时长<select id="filterMonths"><option value="">全部</option><option value="1">1月</option><option value="2">2月</option><option value="3">3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12">12月</option></select></label>
         </div>
         <div class="filter-actions">
@@ -650,7 +653,7 @@
       </aside>
     </div>
   </div>
-  <script src="ops-center-formulas.js?v=f109"></script>
+  <script src="ops-center-formulas.js?v=f126"></script>
   <script src="ops-center-list-data.js"></script>
   <script>
     const DEPTS = [
@@ -893,13 +896,36 @@
     let appliedMonths = "";
     let appliedMonthFrom = "1";
     let appliedMonthTo = "12";
+    const RF = window.OPS_CENTER_FORMULAS;
+    let appliedMode = "year";
+    let appliedRoll = RF.rollDefault;
+    RF.fillRoll($("filterRollEnd"));
+    function syncMode() {
+      const roll = $("filterMode").value === "roll";
+      document.querySelectorAll("[data-year-only]").forEach((el) => { el.hidden = roll; });
+      $("rollField").hidden = !roll;
+      $("rollRange").textContent = "统计区间：" + RF.rollText($("filterRollEnd").value);
+    }
+    function restoreMode() {
+      $("filterMode").value = appliedMode;
+      $("filterRollEnd").value = appliedRoll;
+      syncMode();
+    }
+    $("filterMode").onchange = syncMode;
+    $("filterRollEnd").onchange = syncMode;
     function filterSummary() {
       const monthsText = appliedMonths === "" ? "周期不限" : "周期 " + appliedMonths + " 月";
+      if (appliedMode === "roll") {
+        const r = RF.rollRange(appliedRoll);
+        $("filterSum").textContent = r.sy + "." + r.sm + "-" + r.ey + "." + r.em + " · " + monthsText;
+        return;
+      }
       const yearText = appliedYear + "年";
       const fromText = appliedMonthFrom ? appliedMonthFrom : "起始不限";
       $("filterSum").textContent = yearText + " · " + fromText + "-" + appliedMonthTo + "月 · " + monthsText;
     }
     function closeFilter() {
+      restoreMode();
       $("filterYear").value = appliedYear;
       $("filterMonths").value = appliedMonths;
       $("filterMonthFrom").value = appliedMonthFrom;
@@ -908,6 +934,7 @@
       $("filterOpen").classList.remove("is-open");
     }
     function openFilter() {
+      restoreMode();
       $("filterYear").value = appliedYear;
       $("filterMonths").value = appliedMonths;
       $("filterMonthFrom").value = appliedMonthFrom;
@@ -919,6 +946,8 @@
     $("filterClose").onclick = closeFilter;
     $("filterDrawer").addEventListener("click", (event) => { if (event.target.id === "filterDrawer") closeFilter(); });
     $("rangeReset").onclick = () => {
+      appliedMode = "year";
+      appliedRoll = RF.rollDefault;
       appliedYear = "2026";
       appliedMonths = "";
       appliedMonthFrom = "1";
@@ -936,6 +965,16 @@
       const year = $("filterYear").value;
       const monthFrom = $("filterMonthFrom").value;
       const monthTo = $("filterMonthTo").value;
+      if ($("filterMode").value === "roll") {
+        appliedMode = "roll";
+        appliedRoll = $("filterRollEnd").value;
+        appliedMonths = months;
+        const rollMonths = months === "" ? "周期性下单时长不限" : "周期性下单时长 " + months + " 月";
+        $("rangeNote").textContent = "当前条件：近 12 个月，" + RF.rollText(appliedRoll) + "，" + rollMonths + "。总览数字仍为 2026 年底表结果，未按该条件重算。未下单天数取客户经营配置。见 Q18、Q30、Q31。";
+        filterSummary();
+        closeFilter();
+        return;
+      }
       if (!year) {
         $("rangeNote").textContent = "请选择年份。";
         return;
@@ -948,6 +987,7 @@
         $("rangeNote").textContent = "起始月份不能晚于结束月份。";
         return;
       }
+      appliedMode = "year";
       appliedYear = year;
       appliedMonths = months;
       appliedMonthFrom = monthFrom;

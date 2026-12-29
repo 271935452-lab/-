@@ -218,6 +218,7 @@
     #app .search-actions { display: flex; gap: 6px; align-items: end; white-space: nowrap; }
     #app .search-panel.range-panel { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; grid-template-columns: none; }
     #app .search-panel.range-panel .search-field { min-width: 148px; }
+    #app .roll-range { display: flex; align-items: center; height: 29px; padding: 0 8px; border: 1px dashed var(--oms-line); border-radius: 2px; color: var(--oms-title); font-size: 12px; white-space: nowrap; }
     #app .search-field .req { color: #f56c6c; font-style: normal; margin-right: 2px; }
     #app .range-scope { align-self: center; color: var(--oms-subtle); font-size: 12px; }
     #app .range-label { color: var(--oms-subtle); font-size: 12px; }
@@ -570,9 +571,12 @@
           <div class="refresh-note" data-formula-key="decLock">12 月锁账未完成，趋势仅作预警</div>
         </section>
         <section class="search-panel overview-only range-panel" aria-label="客户经营查询条件">
-          <label class="search-field"><span data-formula-key="yearFilter"><i class="req">*</i>年份</span><select id="filter-year" required aria-required="true" aria-label="年份"><option value="2026" selected>2026 年</option></select></label>
-          <label class="search-field"><span data-formula-key="monthRange">起始月份</span><select id="filter-month-from" aria-label="起始月份"><option value="">全部</option><option value="1" selected>1月</option><option value="2">2月</option><option value="3">3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12">12月</option></select></label>
-          <label class="search-field"><span data-formula-key="monthRange"><i class="req">*</i>结束月份</span><select id="filter-month-to" required aria-required="true" aria-label="结束月份"><option value="1">1月</option><option value="2">2月</option><option value="3">3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12" selected>12月</option></select></label>
+          <label class="search-field"><span data-formula-key="roll12">统计方式</span><select id="filter-stat-mode" aria-label="统计方式"><option value="year" selected>按年</option><option value="roll">近 12 个月</option></select></label>
+          <label class="search-field" id="roll-field" hidden><span data-formula-key="roll12"><i class="req">*</i>截止年月</span><select id="filter-roll-end" aria-required="true" aria-label="截止年月"></select></label>
+          <div class="search-field" id="roll-range-field" hidden><span>统计区间</span><output class="roll-range" id="roll-range" aria-live="polite"></output></div>
+          <label class="search-field" data-year-only><span data-formula-key="yearFilter"><i class="req">*</i>年份</span><select id="filter-year" required aria-required="true" aria-label="年份"><option value="2026" selected>2026 年</option></select></label>
+          <label class="search-field" data-year-only><span data-formula-key="monthRange">起始月份</span><select id="filter-month-from" aria-label="起始月份"><option value="">全部</option><option value="1" selected>1月</option><option value="2">2月</option><option value="3">3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12">12月</option></select></label>
+          <label class="search-field" data-year-only><span data-formula-key="monthRange"><i class="req">*</i>结束月份</span><select id="filter-month-to" required aria-required="true" aria-label="结束月份"><option value="1">1月</option><option value="2">2月</option><option value="3">3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12" selected>12月</option></select></label>
           <label class="search-field"><span data-formula-key="rangeQuery">周期性下单时长</span><select id="filter-cycle-months" aria-label="周期性下单时长"><option value="">全部</option><option value="1">1月</option><option value="2">2月</option><option value="3">3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12">12月</option></select></label>
           <button class="oms-button primary" type="button" id="range-query">查询数据</button>
           <button class="oms-button" type="button" id="range-reset">数据重置</button>
@@ -862,7 +866,7 @@
 </div>
 <script src="ops-center-list-data.js"></script>
 <script src="ops-center-config.js?v=f109"></script>
-<script src="ops-center-formulas.js?v=f109"></script>
+<script src="ops-center-formulas.js?v=f126"></script>
 <script>
 (() => {
   const root = document.getElementById('app');
@@ -1106,14 +1110,33 @@
     const yearSelect = root.querySelector('#filter-year');
     const monthFrom = root.querySelector('#filter-month-from');
     const monthTo = root.querySelector('#filter-month-to');
+    const F = window.OPS_CENTER_FORMULAS;
+    const modeSelect = root.querySelector('#filter-stat-mode');
+    const rollEnd = root.querySelector('#filter-roll-end');
+    F.fillRoll(rollEnd);
+    function syncMode() {
+      const roll = modeSelect.value === 'roll';
+      root.querySelectorAll('[data-year-only]').forEach((el) => { el.hidden = roll; });
+      root.querySelector('#roll-field').hidden = !roll;
+      root.querySelector('#roll-range-field').hidden = !roll;
+      root.querySelector('#roll-range').textContent = F.rollText(rollEnd.value);
+    }
+    modeSelect.addEventListener('change', syncMode);
+    rollEnd.addEventListener('change', syncMode);
+    syncMode();
     function describe() {
       const months = monthsSelect.value;
       const monthsText = months === '' ? '周期性下单时长不限' : '周期性下单时长 ' + months + ' 月';
+      if (modeSelect.value === 'roll') return '当前条件：近 12 个月，' + F.rollText(rollEnd.value) + '，' + monthsText + '。总览数字仍为 2026 年底表结果，未按该条件重算。未下单天数取客户经营配置。见 Q18、Q30、Q31。';
       const yearText = yearSelect.value + ' 年';
       const fromText = monthFrom.value ? monthFrom.value + ' 月' : '起始月份不限';
       return '当前条件：' + yearText + '，' + fromText + '至 ' + monthTo.value + ' 月，' + monthsText + '。总览数字仍为 2026 年底表结果，未按该条件重算。未下单天数取客户经营配置。见 Q17、Q18、Q20、Q22、Q23。';
     }
     root.querySelector('#range-query').addEventListener('click', () => {
+      if (modeSelect.value === 'roll') {
+        note.textContent = rollEnd.value ? describe() : '请选择截止年月。';
+        return;
+      }
       if (!yearSelect.value) {
         note.textContent = '请选择年份。';
         return;
@@ -1129,6 +1152,9 @@
       note.textContent = describe();
     });
     root.querySelector('#range-reset').addEventListener('click', () => {
+      modeSelect.value = 'year';
+      rollEnd.value = F.rollDefault;
+      syncMode();
       monthsSelect.value = '';
       yearSelect.value = '2026';
       monthFrom.value = '1';
