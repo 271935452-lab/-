@@ -116,6 +116,11 @@
     .mk.wait { color: var(--warn); background: #fffbe6; border-color: #ffe58f; }
     .mk.off { color: #8c8c8c; background: #f5f5f5; border-color: #d9d9d9; }
     .mk.danger { color: var(--danger); background: #fff1f0; border-color: #ffa39e; }
+    button.revoke-link { font-family: inherit; cursor: pointer; text-decoration: underline; }
+    button.revoke-link:hover { filter: brightness(.96); }
+    #revokeMask .modal { width: 760px; }
+    #revokeBody { max-height: 60vh; overflow: auto; font-size: 12px; }
+    #revokeBody .hint { color: #8c8c8c; margin: 0 0 8px; }
     .views {
       display: flex; margin: 8px 16px 0; flex-shrink: 0; flex-wrap: wrap;
       padding: 0; border-bottom: 1px solid var(--line); background: #fff;
@@ -281,7 +286,7 @@
       <a href="../收款/5.0/资金占用管理-完整方案-20261212.md">完整方案</a>
       <a href="资金占用报表-MVP-PRD-交互稿.html">交互 PRD</a>
       <a href="费用类型-资金占用规则配置-MVP.html">费用类型规则</a>
-      <a href="../收款/客户管理-中信保合同账期-MVP.html">客户管理（计费策略）</a>
+      <a href="../收款/客户管理-中信保合同账期-MVP.html#occ5">客户管理（计费策略）</a>
       <a href="分析-模块导航.html">分析导航</a>
       <span>IT(BT0022)</span>
     </div>
@@ -310,7 +315,7 @@
 
       <div class="banner">
         <b>本期升级：</b>
-        ① 全核销实时出单，确认月=操作时间月；② 起算默认到货；③ 提成归属=到货月；④ 提成未发放可改确认方式；⑤ 撤销只打标。
+        ① 全核销实时出单，确认月=操作时间月；② 起算默认到货；③ 提成归属=到货月；④ 提成未发放可改确认方式；⑤ 每次撤销标记为撤销，再次核销以最新记录为准，点击标记查看撤销记录。
         现网列不标「5」；红底本期点「5」看说明。口径以
         <a href="../收款/5.0/资金占用管理-完整方案-20261212.md" style="color:#d46b08">完整方案 MD</a> 为准 ·
         <a href="资金占用报表-MVP-PRD-交互稿.html" style="color:#d46b08">交互 PRD</a>。
@@ -328,7 +333,7 @@
           <div class="fi"><label>提单号</label><div class="ctl"><input id="qBl" placeholder="提单号" /></div></div>
           <div class="fi"><label>费用类型</label><div class="ctl"><select id="qFee"><option value="">全部</option><option>运费</option><option>海运费</option><option>拖车费</option><option>关税</option></select></div></div>
           <div class="fi"><label>整柜/散货 <span class="tag-new">5</span></label><div class="ctl"><select id="qBiz"><option value="">全部</option><option>散货</option><option>整柜</option></select></div></div>
-          <div class="fi"><label>处理方式 <span class="tag-new">5</span></label><div class="ctl"><select id="qHandle"><option value="">全部</option><option>提成扣</option><option>表外成本扣</option><option>部门扣</option><option>不算</option></select></div></div>
+          <div class="fi"><label>处理方式 <span class="tag-new">5</span></label><div class="ctl"><select id="qHandle"><option value="">全部</option><option>提成扣</option><option>毛利扣</option><option>部门扣</option><option>不算</option></select></div></div>
         </div>
         <div class="filter-actions" id="toolbar">
           <div class="left" style="flex-wrap:wrap;align-items:center">
@@ -337,10 +342,11 @@
             <button type="button" class="btn primary" id="btnBatch" disabled>批量确认</button>
             <select id="batchHandle" style="height:32px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px">
               <option value="提成扣">提成扣</option>
-              <option value="表外成本扣">表外成本扣</option>
+              <option value="毛利扣">毛利扣</option>
               <option value="部门扣">部门扣</option>
               <option value="不算">不算（金额置 0）</option>
             </select>
+            <span id="batchFeeType" style="color:#595959;font-size:12px">下发费用类型：资金成本占用费</span>
             <button type="button" class="btn primary" id="btnAll">所有数据</button>
             <button type="button" class="btn" id="btnDetailTop" disabled>明细</button>
             <button type="button" class="btn" id="btnRecalcTop" disabled>重算</button>
@@ -403,6 +409,18 @@
   </div>
 </div>
 
+<div class="modal-mask" id="revokeMask">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="revokeTitle">
+    <div class="modal-hd" id="revokeTitle">撤销记录</div>
+    <div class="modal-bd" id="revokeBody"></div>
+    <div class="modal-ft">
+      <button type="button" class="btn" id="btnDemoRevoke">演示：模拟撤销</button>
+      <button type="button" class="btn" id="btnDemoRewrite">演示：模拟再次核销</button>
+      <button type="button" class="btn primary" id="btnCloseRevoke">关闭</button>
+    </div>
+  </div>
+</div>
+
 <div class="mask-doc" id="docMask">
   <div class="modal-doc">
     <div class="hd">
@@ -425,25 +443,31 @@ var CONFIRM_MONTH = "2027-01";
 
 /** 演示：仅含已全核销可出单 / 待补；未全核销不进入。含原报表字段 + 本期管理字段 */
 var ROWS = [
-  { id:"F-1001", forecast:"2610000814", salesman:"刘伟楠", recv:"2026-10-13 10:34:15", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-13", dueDay:"2026-10-13", customer:"红一木头", wb:"TXA168", custCode:"PK-1267", prod:"TXA168", product:"中美快船", custNo:"ICBU00001314179", bl:"1ZJ2WRDR0313371406", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:1006.8, rate:1, rmb:1006.8, wo:1006.8, principal:1006.8, bank:"1649461023", lastDue:"2026-10-13 23:59:59", occDate:"2026-10-14", pickup:"2026-10-14 09:22:17", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-10-13", t0Src:"到货时间", d:"2026-10-13", t1:"2026-10-14", over:1, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-12", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:true, revokeAt:"2026-12-28 10:12",
-    writes:[{ at:"2026-10-14 09:22", amt:1006.8, note:"银行水单核销（其后已撤销）" }] },
-  { id:"F-1002", forecast:"NZD2510131732560", salesman:"黄小根", recv:"2026-10-13 13:17:25", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-13", dueDay:"2026-10-13", customer:"亿达高货", wb:"10002978", custCode:"SZDP", prod:"10002978", product:"欧洲空派-DP", custNo:"ICBU0000131324", bl:"HU2AHYU-1012-1", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:1780, rate:1, rmb:1780, wo:1780, principal:1780, bank:"2663047248@qq.com", lastDue:"2026-10-14 23:59:59", occDate:"2026-12-22", pickup:"2026-10-14 18:25:33", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-10-13", t0Src:"到货时间", d:"2026-10-13", t1:"2026-12-22", over:70, strategy:"德邦分段策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-20", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:false,
+  { id:"F-1001", forecast:"2610000814", salesman:"刘伟楠", recv:"2026-10-13 10:34:15", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-13", dueDay:"2026-10-13", customer:"红一木头", wb:"TXA168", custCode:"PK-1267", prod:"TXA168", product:"中美快船", custNo:"ICBU00001314179", bl:"1ZJ2WRDR0313371406", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:1006.8, rate:1, rmb:1006.8, wo:1006.8, principal:1006.8, bank:"1649461023", occDate:"2026-10-14", pickup:"2026-10-14 09:22:17", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-10-13", t0Src:"到货时间", d:"2026-10-13", t1:"2026-10-14", over:1, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-12", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:true,
+    history:[{ at:"2026-10-14 09:22", amt:1006.8, note:"银行水单核销", revokeAt:"2026-12-28 10:12" }],
+    writes:[{ at:"2026-10-14 09:22", amt:1006.8, note:"银行水单核销" }] },
+  { id:"F-1002", forecast:"NZD2510131732560", salesman:"黄小根", recv:"2026-10-13 13:17:25", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-13", dueDay:"2026-10-13", customer:"亿达高货", wb:"10002978", custCode:"SZDP", prod:"10002978", product:"欧洲空派-DP", custNo:"ICBU0000131324", bl:"HU2AHYU-1012-1", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:1780, rate:1, rmb:1780, wo:1780, principal:1780, bank:"2663047248@qq.com", occDate:"2026-12-22", pickup:"2026-10-14 18:25:33", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-10-13", t0Src:"到货时间", d:"2026-10-13", t1:"2026-12-22", over:70, strategy:"分段策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-20", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:false,
     writes:[{ at:"2026-11-01 10:00", amt:1000, note:"部分核销" },{ at:"2026-12-22 16:40", amt:780, note:"尾款核销·全核销完成" }] },
-  { id:"F-1003", forecast:"2610000544", salesman:"张3静", recv:"2026-10-13 16:03:52", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-16", dueDay:"2026-10-16", customer:"花边品质", wb:"100139999", custCode:"M0721", prod:"100139999", product:"科·阿联酋FBA", custNo:"ICBU00001311327", bl:"15054440502408", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:3683, rate:1, rmb:3683, wo:3683, principal:3683, bank:"2663047248@qq.com", lastDue:"2026-10-13 23:59:59", occDate:"2026-12-15", pickup:"2026-10-14 11:27:24", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-10-14", t0Src:"到货时间", d:"2026-10-14", t1:"2026-12-15", over:62, strategy:"标准策略", free:15, cap:45, rate1:3, rate2:6, signAt:"2026-10-18", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:false,
+  { id:"F-1003", forecast:"2610000544", salesman:"张3静", recv:"2026-10-13 16:03:52", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-16", dueDay:"2026-10-16", customer:"花边品质", wb:"100139999", custCode:"M0721", prod:"100139999", product:"科·阿联酋FBA", custNo:"ICBU00001311327", bl:"15054440502408", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:3683, rate:1, rmb:3683, wo:3683, principal:3683, bank:"2663047248@qq.com", occDate:"2026-12-15", pickup:"2026-10-14 11:27:24", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-10-14", t0Src:"到货时间", d:"2026-10-14", t1:"2026-12-15", over:62, strategy:"标准策略", free:15, cap:45, rate1:3, rate2:6, signAt:"2026-10-18", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:false,
+    history:[
+      { at:"2026-11-02 10:00", amt:3683, note:"全额核销", revokeAt:"2026-11-10 15:30" },
+      { at:"2026-11-20 14:05", amt:3600, note:"再次核销", revokeAt:"2026-12-01 09:40" },
+      { at:"2026-12-15 11:20", amt:3683, note:"再次核销" }
+    ],
     writes:[{ at:"2026-12-15 11:20", amt:3683, note:"全额核销" }] },
-  { id:"F-1004", forecast:"2610130731311", salesman:"吴凯", recv:"2026-10-13 17:48:58", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-16", dueDay:"2026-10-16", customer:"利欧罗科技", wb:"TXG81543", custCode:"6761", prod:"TXG81543", product:"上海FBA-Z行IP", custNo:"ICBU0000131305", bl:"1ZJ2901FB0209300301", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:901, rate:1, rmb:901, wo:901, principal:901, bank:"578902803510035", lastDue:"2026-10-13 23:59:59", occDate:"2026-12-20", pickup:"2026-10-15 17:48:58", org:"深圳福永", settler:"周倩", biz:"散货", delivery:"—", t0:"2026-10-13", t0Src:"到货时间", d:"2026-10-13", t1:"2026-12-20", over:68, strategy:"不计费", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-16", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:false,
+  { id:"F-1004", forecast:"2610130731311", salesman:"吴凯", recv:"2026-10-13 17:48:58", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-16", dueDay:"2026-10-16", customer:"利欧罗科技", wb:"TXG81543", custCode:"6761", prod:"TXG81543", product:"上海FBA-Z行IP", custNo:"ICBU0000131305", bl:"1ZJ2901FB0209300301", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:901, rate:1, rmb:901, wo:901, principal:901, bank:"578902803510035", occDate:"2026-12-20", pickup:"2026-10-15 17:48:58", org:"深圳福永", settler:"周倩", biz:"散货", delivery:"—", t0:"2026-10-13", t0Src:"到货时间", d:"2026-10-13", t1:"2026-12-20", over:68, strategy:"不计费", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-16", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:false,
     writes:[{ at:"2026-12-20 09:00", amt:901, note:"全额核销" }] },
-  { id:"F-1005", forecast:"TXZG26091001", salesman:"周航", recv:"2026-09-02 09:18:00", recvDay:"2026-09-02", cycle:"开船结+30", due:"2026-10-08", dueDay:"2026-10-08", customer:"福建有货", wb:"TXZG26091001", custCode:"FCL-0901", prod:"TXZG26091001", product:"整柜美西", custNo:"FCL-CUST-0901", bl:"COSU7788123", feeNo:"A01", feeType:"海运费", ccy:"USD", amt:3200, rate:7.12, rmb:22784, wo:22784, principal:22784, bank:"—", lastDue:"2026-10-08 23:59:59", occDate:"2026-12-10", pickup:"2026-09-08 16:00:00", org:"宁波", settler:"周倩", biz:"整柜", delivery:"整柜直送", t0:"2026-09-08", t0Src:"开船时间", d:"2026-10-08", t1:"2026-12-10", over:63, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-05", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:false,
+  { id:"F-1005", forecast:"TXZG26091001", salesman:"周航", recv:"2026-09-02 09:18:00", recvDay:"2026-09-02", cycle:"开船结+30", due:"2026-10-08", dueDay:"2026-10-08", customer:"福建有货", wb:"TXZG26091001", custCode:"FCL-0901", prod:"TXZG26091001", product:"整柜美西", custNo:"FCL-CUST-0901", bl:"COSU7788123", feeNo:"A01", feeType:"海运费", ccy:"USD", amt:3200, rate:7.12, rmb:22784, wo:22784, principal:22784, bank:"—", occDate:"2026-12-10", pickup:"2026-09-08 16:00:00", org:"宁波", settler:"周倩", biz:"整柜", delivery:"整柜直送", t0:"2026-09-08", t0Src:"开船时间", d:"2026-10-08", t1:"2026-12-10", over:63, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-05", signMonth:"2026-10", status:"pending", handle:"", confirmMonth:"", reason:"", revoked:false,
     writes:[{ at:"2026-12-10 14:00", amt:22784, note:"美金账单·核销人民币" }] },
-  { id:"F-1006", forecast:"2610003796", salesman:"叶明朗", recv:"2026-10-13 22:43:42", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-13", dueDay:"2026-10-13", customer:"福建有货", wb:"TX07704", custCode:"PK2019", prod:"TX07704", product:"EXX-FBA卡东特价", custNo:"ICBU00001313032", bl:"878023528710", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:200, rate:1, rmb:200, wo:200, principal:200, bank:"1649461023", lastDue:"2026-10-14 23:59:59", occDate:"2026-11-20", pickup:"2026-10-14 19:02:52", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-10-13", t0Src:"到货时间", d:"2026-10-13", t1:"2026-11-20", over:38, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-14", signMonth:"2026-10", status:"done", handle:"提成扣", confirmMonth:"2026-12", reason:"", revoked:false, commPaid:false, payoutMonth:"2026-10",
+  { id:"F-1006", forecast:"2610003796", salesman:"叶明朗", recv:"2026-10-13 22:43:42", recvDay:"2026-10-13", cycle:"现结", due:"2026-10-13", dueDay:"2026-10-13", customer:"福建有货", wb:"TX07704", custCode:"PK2019", prod:"TX07704", product:"EXX-FBA卡东特价", custNo:"ICBU00001313032", bl:"878023528710", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:200, rate:1, rmb:200, wo:200, principal:200, bank:"1649461023", occDate:"2026-11-20", pickup:"2026-10-14 19:02:52", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-10-13", t0Src:"到货时间", d:"2026-10-13", t1:"2026-11-20", over:38, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-14", signMonth:"2026-10", status:"done", handle:"提成扣", confirmMonth:"2026-12", reason:"", revoked:false, commPaid:false, payoutMonth:"2026-10",
     writes:[{ at:"2026-11-20 10:00", amt:200, note:"全额核销" }] },
-  { id:"F-1007", forecast:"2509007664", salesman:"李可", recv:"2025-08-27 13:12:22", recvDay:"2025-08-27", cycle:"月结+30", due:"2025-09-27", dueDay:"2025-09-27", customer:"北京鑫宇博洋", wb:"TEX000002722", custCode:"PK-1490", prod:"TEX000002722", product:"美森MAX舱", custNo:"ICBU000005034387", bl:"AL12SFC000277", feeNo:"A02", feeType:"运费", ccy:"CNY", amt:2595, rate:1, rmb:2595, wo:2595, principal:2595, bank:"2663047248@qq.com", lastDue:"2025-08-30 23:59:59", occDate:"2025-12-30", pickup:"2025-07-19 11:27:19", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2025-08-28", t0Src:"到货时间", d:"2025-09-27", t1:"2025-12-30", over:94, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2025-09-10", signMonth:"2025-09", status:"dept", handle:"部门扣", confirmMonth:"2026-12", reason:"大客户协商", revoked:false, commPaid:false, payoutMonth:"2025-09",
+  { id:"F-1007", forecast:"2509007664", salesman:"李可", recv:"2025-08-27 13:12:22", recvDay:"2025-08-27", cycle:"月结+30", due:"2025-09-27", dueDay:"2025-09-27", customer:"北京鑫宇博洋", wb:"TEX000002722", custCode:"PK-1490", prod:"TEX000002722", product:"美森MAX舱", custNo:"ICBU000005034387", bl:"AL12SFC000277", feeNo:"A02", feeType:"运费", ccy:"CNY", amt:2595, rate:1, rmb:2595, wo:2595, principal:2595, bank:"2663047248@qq.com", occDate:"2025-12-30", pickup:"2025-07-19 11:27:19", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2025-08-28", t0Src:"到货时间", d:"2025-09-27", t1:"2025-12-30", over:94, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2025-09-10", signMonth:"2025-09", status:"dept", handle:"部门扣", confirmMonth:"2026-12", reason:"大客户协商", revoked:false, commPaid:false, payoutMonth:"2025-09",
     writes:[{ at:"2025-12-30 18:00", amt:2595, note:"全额核销" }] },
-  { id:"F-1008", forecast:"2610004102", salesman:"王莉", recv:"2026-09-20 11:02:10", recvDay:"2026-09-20", cycle:"现结", due:"2026-09-20", dueDay:"2026-09-20", customer:"红一木头", wb:"TXA201", custCode:"PK-1267", prod:"TXA201", product:"中美快船", custNo:"ICBU00001314179", bl:"1ZPAID0001", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:880, rate:1, rmb:880, wo:880, principal:880, bank:"1649461023", lastDue:"2026-09-20 23:59:59", occDate:"2026-11-05", pickup:"2026-09-21 09:10:00", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-09-20", t0Src:"到货时间", d:"2026-09-20", t1:"2026-11-05", over:46, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-09-22", signMonth:"2026-09", status:"done", handle:"表外成本扣", confirmMonth:"2026-11", reason:"", revoked:false, commPaid:true, payoutMonth:"2026-09",
+  { id:"F-1008", forecast:"2610004102", salesman:"王莉", recv:"2026-09-20 11:02:10", recvDay:"2026-09-20", cycle:"现结", due:"2026-09-20", dueDay:"2026-09-20", customer:"红一木头", wb:"TXA201", custCode:"PK-1267", prod:"TXA201", product:"中美快船", custNo:"ICBU00001314179", bl:"1ZPAID0001", feeNo:"A01", feeType:"运费", ccy:"CNY", amt:880, rate:1, rmb:880, wo:880, principal:880, bank:"1649461023", occDate:"2026-11-05", pickup:"2026-09-21 09:10:00", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"2026-09-20", t0Src:"到货时间", d:"2026-09-20", t1:"2026-11-05", over:46, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-09-22", signMonth:"2026-09", status:"done", handle:"毛利扣", confirmMonth:"2026-11", reason:"", revoked:false, commPaid:true, payoutMonth:"2026-09",
     writes:[{ at:"2026-11-05 15:00", amt:880, note:"全额核销" }] },
-  { id:"F-2001", forecast:"TXZG26091001", salesman:"周航", recv:"2026-09-02 09:18:00", recvDay:"2026-09-02", cycle:"开船结+30", due:"2026-10-08", dueDay:"2026-10-08", customer:"福建有货", wb:"TXZG26091001", custCode:"FCL-0901", prod:"TXZG26091001", product:"整柜美西", custNo:"FCL-CUST-0901", bl:"COSU7788123", feeNo:"A66", feeType:"关税", ccy:"USD", amt:860, rate:7.12, rmb:6123.2, wo:6123.2, principal:6123.2, bank:"—", lastDue:"2026-10-08 23:59:59", occDate:"2026-12-10", pickup:"2026-09-08 16:00:00", org:"宁波", settler:"周倩", biz:"整柜", delivery:"卡派", t0:"—", t0Src:"待配置", d:"—", t1:"2026-12-10", over:null, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-05", signMonth:"2026-10", status:"miss", handle:"", confirmMonth:"", reason:"缺起算时间（关税规则待配）", miss:"缺起算时间", revoked:false,
+  { id:"F-2001", forecast:"TXZG26091001", salesman:"周航", recv:"2026-09-02 09:18:00", recvDay:"2026-09-02", cycle:"开船结+30", due:"2026-10-08", dueDay:"2026-10-08", customer:"福建有货", wb:"TXZG26091001", custCode:"FCL-0901", prod:"TXZG26091001", product:"整柜美西", custNo:"FCL-CUST-0901", bl:"COSU7788123", feeNo:"A66", feeType:"关税", ccy:"USD", amt:860, rate:7.12, rmb:6123.2, wo:6123.2, principal:6123.2, bank:"—", occDate:"2026-12-10", pickup:"2026-09-08 16:00:00", org:"宁波", settler:"周倩", biz:"整柜", delivery:"卡派", t0:"—", t0Src:"待配置", d:"—", t1:"2026-12-10", over:null, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"2026-10-05", signMonth:"2026-10", status:"miss", handle:"", confirmMonth:"", reason:"缺起算时间（关税规则待配）", miss:"缺起算时间", revoked:false,
     writes:[{ at:"2026-12-10 14:05", amt:6123.2, note:"已全核销·待补起算" }] },
-  { id:"F-2002", forecast:"NZD-NOSIGN", salesman:"王莉", recv:"2026-10-14 14:13:27", recvDay:"2026-10-14", cycle:"现结", due:"2026-10-15", dueDay:"2026-10-15", customer:"红一木头", wb:"TX-NOSIGN", custCode:"PK-1267", prod:"TX-NOSIGN", product:"中美快船", custNo:"ICBU00001314179", bl:"POD-MISS-01", feeNo:"A82", feeType:"拖车费", ccy:"CNY", amt:120, rate:1, rmb:120, wo:120, principal:120, bank:"1649461023", lastDue:"2026-10-14 22:59:59", occDate:"2026-11-01", pickup:"2026-10-14 13:13:17", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"—", t0Src:"待配置", d:"—", t1:"2026-11-01", over:null, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"—", signMonth:"—", status:"miss", handle:"", confirmMonth:"", reason:"缺到货时间，无法定起算与提成归属月", miss:"缺到货时间", revoked:false,
+  { id:"F-2002", forecast:"NZD-NOSIGN", salesman:"王莉", recv:"2026-10-14 14:13:27", recvDay:"2026-10-14", cycle:"现结", due:"2026-10-15", dueDay:"2026-10-15", customer:"红一木头", wb:"TX-NOSIGN", custCode:"PK-1267", prod:"TX-NOSIGN", product:"中美快船", custNo:"ICBU00001314179", bl:"POD-MISS-01", feeNo:"A82", feeType:"拖车费", ccy:"CNY", amt:120, rate:1, rmb:120, wo:120, principal:120, bank:"1649461023", occDate:"2026-11-01", pickup:"2026-10-14 13:13:17", org:"义乌总仓", settler:"陈敏", biz:"散货", delivery:"—", t0:"—", t0Src:"待配置", d:"—", t1:"2026-11-01", over:null, strategy:"标准策略", free:30, cap:60, rate1:4, rate2:8, signAt:"—", signMonth:"—", status:"miss", handle:"", confirmMonth:"", reason:"缺到货时间，无法定起算与提成归属月", miss:"缺到货时间", revoked:false,
     writes:[{ at:"2026-11-01 12:00", amt:120, note:"全额核销" }] }
 ];
 function esc(s) {
@@ -471,7 +495,7 @@ function calcOccFee(r) {
   var r2 = (r.rate2 != null ? Number(r.rate2) : 8) / 100;
   if (r.strategy === "不计费") return 0;
   if (amount <= 0 || days <= 0 || days <= free) return 0;
-  if (r.strategy === "德邦分段策略") {
+  if (r.strategy === "分段策略") {
     if (days <= cap) return Math.round(amount * days / 365 * r1 * 100) / 100;
     return Math.round(amount * (cap / 365 * r1 + (days - cap) / 365 * r2) * 100) / 100;
   }
@@ -487,7 +511,7 @@ function feeTip(r) {
   var p = money(r.principal);
   if (r.over == null) return "缺占用天数，无法计费";
   if (r.over <= free) return "本金 " + p + " · 占用 " + r.over + " 天 ≤ 免计 " + free + " 天 → 0";
-  if (r.strategy === "德邦分段策略" && r.over > cap) {
+  if (r.strategy === "分段策略" && r.over > cap) {
     return "本金 " + p + " × [" + cap + "÷365×" + r.rate1 + "% + (" + r.over + "−" + cap + ")÷365×" + r.rate2 + "%]";
   }
   if (r.over > cap) return "本金 " + p + " × " + r.over + "÷365×" + r.rate2 + "%（超档按全部天数）";
@@ -513,13 +537,39 @@ function showTip(el) {
 function hideTip() {
   document.getElementById("tipPop").classList.remove("show");
 }
-var TIP_D = "应结款日期 D = 基准时间 T0 + 实际账期（合同账期；月结封顶 +30）";
+var TIP_D = "应结款日期 D = 基准时间 T0 + 实际账期（结算账期；月结封顶 +30）";
 var TIP_PAY = "收款时间：本页仅全核销后才准入，故占用天数终点直接取本列，不再单列「全核销完成 T1」。";
 var TIP_OVER = "资金占用时间（天）= max(0, 收款时间 − 应结款日期 D)，按自然日。收款时间即占用终点（本页已是全核销单）。";
 var TIP_OCC_DATE = "现网无独立「资金占用账期日期」列；占用天数见「资金占用时间」";
 var TIP_RMB = "应收人民币金额 = 应收金额 × 汇率";
-var TIP_FEE = "本金取最终核销人民币。标准：≤免计天不计；免计后≤档内 ×天数÷365×档内%；超档按全部天数×超档%。德邦：档内段×档内% + 超出段×超档%。分母固定 365。";
+var TIP_FEE = "本金取最终核销人民币。标准：≤免计天不计；免计后≤档内 ×天数÷365×档内%；超档按全部天数×超档%。分段：档内段×档内% + 超出段×超档%。分母固定 365。";
+function occDays(r, day) {
+  if (!r.d || r.d === "—" || !day || day === "—") return r.over;
+  return Math.max(0, Math.round((new Date(day + "T00:00:00") - new Date(r.d + "T00:00:00")) / 86400000));
+}
+/* 有撤销历史的行：列表始终取最后一条核销记录 */
+function applyLatestWrite(r) {
+  if (!r.history || !r.history.length) return;
+  var last = r.history[r.history.length - 1];
+  r.revoked = !!last.revokeAt;
+  r.wo = last.amt;
+  r.principal = last.amt;
+  r.payAt = last.at;
+  r.payDay = String(last.at).slice(0, 10);
+  r.t1 = r.payDay;
+  r.over = occDays(r, r.t1);
+  r.writes = [{ at: last.at, amt: last.amt, note: last.note + (last.revokeAt ? "（已撤销）" : "（当前有效）") }];
+  if (r.status !== "miss" && r.over != null) {
+    var fee = calcOccFee(r);
+    if (r.handle === "不算") { r._rawFee = fee; r.occFee = 0; }
+    else r.occFee = fee;
+  }
+}
+function revokeCount(r) {
+  return (r.history || []).filter(function (h) { return h.revokeAt; }).length;
+}
 ROWS.forEach(function (r) {
+  applyLatestWrite(r);
   if (!r.payAt && r.writes && r.writes.length) {
     r.payAt = r.writes[r.writes.length - 1].at;
   }
@@ -535,7 +585,7 @@ ROWS.forEach(function (r) {
 });
 
 function strategyTag(name) {
-  var cls = name === "德邦分段策略" ? "t-dp" : name === "不计费" ? "t-off" : "t-std";
+  var cls = name === "分段策略" ? "t-dp" : name === "不计费" ? "t-off" : "t-std";
   return '<span class="tag ' + cls + '">' + esc(name) + "</span>";
 }
 function statusTag(r) {
@@ -547,8 +597,11 @@ function statusTag(r) {
   return '<span class="tag t-done">' + esc(r.handle || "已下发") + "</span>";
 }
 function revokeMark(r) {
-  if (!r.revoked) return "";
-  return ' <span class="mk danger" title="' + esc(r.revokeAt || "") + '">核销已撤销</span>';
+  var n = revokeCount(r);
+  if (!n) return "";
+  var label = r.revoked ? "核销已撤销" : "撤销记录";
+  var tip = r.revoked ? "当前核销已撤销，点击查看撤销记录" : "已按最新核销记录计算，点击查看撤销记录";
+  return ' <button type="button" class="mk ' + (r.revoked ? "danger" : "wait") + ' revoke-link" data-revoke="' + esc(r.id) + '" title="' + tip + '">' + label + " " + n + "</button>";
 }
 
 function fillFilters() {
@@ -618,6 +671,7 @@ function renderList() {
   var showBatch = TAB === "pending";
   document.getElementById("btnBatch").style.display = showBatch ? "" : "none";
   document.getElementById("batchHandle").style.display = showBatch ? "" : "none";
+  document.getElementById("batchFeeType").style.display = showBatch && issueFeeType(document.getElementById("batchHandle").value) ? "" : "none";
   document.getElementById("toolHint").style.display = showCheck ? "" : "none";
   document.getElementById("toolHint").textContent = TAB === "pending"
     ? "全核销已实时出单 · 勾选后批量确认；确认月=操作时间所在自然月"
@@ -633,7 +687,7 @@ function renderList() {
     "<th>客户简称</th><th>运单号</th><th>客户代码</th><th>产品代码</th><th>销售产品</th><th>客户单号</th><th>提单号</th>" +
     "<th>费用编号</th><th>费用类型</th><th>币种</th><th>应收金额</th><th>汇率</th>" +
     "<th>应收人民币金额 " + q(TIP_RMB) + "</th><th>核销金额</th>" +
-    "<th>收款银行账号</th><th>最后应结款时间</th>" +
+    "<th>收款银行账号</th>" +
     "<th>资金占用时间 " + q(TIP_OVER) + "</th>" +
     "<th>收货机构</th><th>结算员</th>" +
     /* 本期（红底 · 标 5）；有公式的列保留「?」；全核销完成 T1 已并入收款时间，列表不单列 */
@@ -676,7 +730,6 @@ function renderList() {
       "<td class=\"num\">" + money(r.rmb) + "</td>" +
       "<td class=\"num\">" + money(r.wo) + "</td>" +
       "<td>" + esc(r.bank) + "</td>" +
-      "<td>" + esc(r.lastDue) + "</td>" +
       "<td class=\"num\">" + (r.over == null ? "—" : r.over) + "</td>" +
       "<td>" + esc(r.org) + "</td>" +
       "<td>" + esc(r.settler) + "</td>" +
@@ -700,7 +753,7 @@ function renderList() {
   var cells = [];
   if (showCheck) cells.push("<td></td>");
   cells.push("<td><span class=\"sum-lab\">本页条数</span>" + list.length + "</td>");
-  for (var i = 0; i < 28; i++) cells.push("<td></td>"); /* 预报…应结款 D */
+  for (var i = 0; i < 27; i++) cells.push("<td></td>"); /* 预报…应结款 D */
   cells.push("<td class=\"new num\"><span class=\"sum-lab\">占用金额合计</span>" + money(feeSum) + "</td>"); /* 资金占用费用 */
   cells.push("<td class=\"new\"></td>"); /* 计费策略 */
   cells.push("<td class=\"new\"></td>"); /* 确认月：不合计 */
@@ -725,6 +778,9 @@ function syncBatchBtn() {
   var batchBtn = document.getElementById("btnBatch");
   if (batchBtn) batchBtn.disabled = n === 0;
   syncRowActionBtns();
+}
+function issueFeeType(handle) {
+  return handle === "提成扣" || handle === "毛利扣" ? "资金成本占用费" : "";
 }
 function canChangeHandle(r) {
   return !!(r && (r.status === "done" || r.status === "dept") && !r.commPaid);
@@ -804,10 +860,11 @@ function openDrawer(id) {
     "<label>提成归属</label><div>按到货月（列表「到货时间」所在自然月）</div>" +
     "<label>确认月</label><div>" + (r.confirmMonth || "—") + (r.confirmAt ? " <span style=\"color:#8c8c8c\">（操作 " + esc(r.confirmAt) + "）</span>" : "") + "</div>" +
     "<label>处理</label><div>" + statusTag(r) + " " + esc(r.handle || "") + (r.reason ? " · " + esc(r.reason) : "") + revokeMark(r) + "</div>" +
+    (issueFeeType(r.handle) ? "<label>下发费用类型</label><div>" + issueFeeType(r.handle) + "</div>" : "") +
     "<label>提成发放</label><div>" + (r.status === "pending" || r.status === "miss" ? "—" : (r.commPaid ? "已发放（不可改确认方式）" : "未发放（可改确认方式）")) +
     (r.payoutMonth ? " · 目标月 " + esc(r.payoutMonth) : "") + "</div>" +
     (r.handleChangeLog ? "<label>方式变更</label><div>" + esc(r.handleChangeLog) + "</div>" : "") +
-    (r.revoked ? "<label>撤销信息</label><div>状态不变；标记时间 " + esc(r.revokeAt || "—") + "。再核销后点重算才更新金额。</div>" : "") +
+    (revokeCount(r) ? "<label>撤销信息</label><div>" + (r.revoked ? "当前核销已撤销，等待再次核销。" : "撤销后已再次核销，当前按最新核销记录计算。") + "共撤销 " + revokeCount(r) + " 次。</div>" : "") +
     (r.status === "dept" ? "<label>线下登记</label><div>扣完后点「线下完成」转入已下发。</div>" : "") +
     "</div>";
   document.getElementById("btnRecalc").style.display = r.status === "miss" ? "none" : "";
@@ -827,9 +884,7 @@ function recalc(id) {
   var before = r.occFee;
   r.occFee = calcOccFee(r);
   if (r.handle === "不算") r.occFee = 0;
-  r.revoked = false;
-  r.revokeAt = "";
-  toast("已重算 " + r.id + "：" + money(before) + " → " + money(r.occFee) + "（已清除撤销标记）");
+  toast("已重算 " + r.id + "：" + money(before) + " → " + money(r.occFee));
   render();
   if (DRAWER_ID === id) openDrawer(id);
 }
@@ -884,6 +939,12 @@ function opConfirmMonth() {
   var m = d.getMonth() + 1;
   return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m;
 }
+document.getElementById("batchHandle").onchange = function () {
+  var fee = issueFeeType(this.value);
+  var el = document.getElementById("batchFeeType");
+  el.textContent = fee ? "下发费用类型：" + fee : "";
+  el.style.display = fee ? "" : "none";
+};
 document.getElementById("btnBatch").onclick = function () {
   var ids = selectedIds();
   if (!ids.length) return;
@@ -892,6 +953,7 @@ document.getElementById("btnBatch").onclick = function () {
   document.getElementById("confirmBody").innerHTML =
     "将 <b>" + ids.length + "</b> 条批量确认，处理方式：<b>" + esc(handle) + "</b>。" +
     "<br>确认月按操作时间自动取 <b>" + esc(month) + "</b>（无需手选）。" +
+    (issueFeeType(handle) ? "<br>下发费用类型：<b>" + issueFeeType(handle) + "</b>。" : "") +
     (handle === "不算" ? "<br>不算：占用金额置为 0，保留原始计算值。" : "") +
     "<br>提成归属按到货月（到货时间所在自然月）。";
   document.getElementById("confirmMask").classList.add("show");
@@ -959,10 +1021,17 @@ document.getElementById("btnChangeHandleTop").onclick = function () {
   document.getElementById("confirmBody").innerHTML =
     "将 <b>" + esc(r.id) + "</b> 的确认方式由 <b>" + esc(cur) + "</b> 改为：" +
     "<br><select id=\"chgHandle\" style=\"margin-top:10px;height:32px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px;width:100%\">" +
-    ["提成扣", "表外成本扣", "部门扣", "不算"].map(function (h) {
+    ["提成扣", "毛利扣", "部门扣", "不算"].map(function (h) {
       return "<option value=\"" + h + "\"" + (h === cur ? " selected" : "") + ">" + h + (h === "不算" ? "（金额置 0）" : "") + "</option>";
     }).join("") + "</select>" +
-    "<br><span style=\"color:#8c8c8c;font-size:12px\">目标提成月未发放才可改；确认月仍为 <b>" + esc(r.confirmMonth || "—") + "</b>（不改）。</span>";
+    "<div id=\"chgFeeType\" style=\"margin-top:8px\"></div>" +
+    "<span style=\"color:#8c8c8c;font-size:12px\">目标提成月未发放才可改；确认月仍为 <b>" + esc(r.confirmMonth || "—") + "</b>（不改）。</span>";
+  var chgSel = document.getElementById("chgHandle");
+  chgSel.onchange = function () {
+    var fee = issueFeeType(chgSel.value);
+    document.getElementById("chgFeeType").innerHTML = fee ? "下发费用类型：<b>" + fee + "</b>" : "";
+  };
+  chgSel.onchange();
   document.querySelector("#confirmMask .modal-hd").textContent = "改确认方式";
   document.getElementById("confirmMask").classList.add("show");
   document.getElementById("btnDoConfirm").onclick = function () {
@@ -1008,6 +1077,68 @@ document.getElementById("drawerMask").onclick = function (e) {
   if (e.target === document.getElementById("drawerMask")) document.getElementById("btnCloseDrawer").onclick();
 };
 
+var REVOKE_ID = null;
+function openRevoke(id) {
+  var r = ROWS.find(function (x) { return x.id === id; });
+  if (!r || !r.history) return;
+  REVOKE_ID = id;
+  document.getElementById("revokeTitle").textContent = "撤销记录 · " + r.wb + " · " + r.feeType;
+  var rows = r.history.map(function (h, i) {
+    var state = h.revokeAt ? '<span class="mk danger">撤销</span>' : '<span class="mk ok">当前有效</span>';
+    return "<tr><td>" + (i + 1) + "</td><td>" + esc(h.at) + "</td><td class=\"num\">" + money(h.amt) + "</td><td>" + state + "</td><td>" + esc(h.revokeAt || "—") + "</td><td>" + esc(h.note || "—") + "</td></tr>";
+  }).join("");
+  document.getElementById("revokeBody").innerHTML =
+    "<p class=\"hint\">每次撤销，该次核销标记为「撤销」；再次核销后，列表以最新一条核销记录为准。" +
+    (r.revoked ? "当前最新核销已撤销，尚未再次核销。" : "当前列表按最新有效核销记录计算。") + "</p>" +
+    "<table class=\"mini\"><thead><tr><th>序号</th><th>收款时间</th><th>核销金额(CNY)</th><th>记录状态</th><th>撤销时间</th><th>说明</th></tr></thead><tbody>" + rows + "</tbody></table>";
+  document.getElementById("btnDemoRevoke").disabled = r.revoked;
+  document.getElementById("btnDemoRewrite").disabled = !r.revoked;
+  document.getElementById("revokeMask").classList.add("show");
+}
+function closeRevoke() {
+  document.getElementById("revokeMask").classList.remove("show");
+  REVOKE_ID = null;
+}
+function demoNow() {
+  var d = new Date();
+  var p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+function refreshRevoke(r) {
+  applyLatestWrite(r);
+  render();
+  if (DRAWER_ID === r.id) openDrawer(r.id);
+  openRevoke(r.id);
+}
+document.addEventListener("click", function (e) {
+  var btn = e.target.closest("[data-revoke]");
+  if (!btn) return;
+  e.stopPropagation();
+  openRevoke(btn.getAttribute("data-revoke"));
+});
+document.getElementById("btnCloseRevoke").onclick = closeRevoke;
+document.getElementById("revokeMask").onclick = function (e) {
+  if (e.target === document.getElementById("revokeMask")) closeRevoke();
+};
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && REVOKE_ID) closeRevoke();
+});
+document.getElementById("btnDemoRevoke").onclick = function () {
+  var r = ROWS.find(function (x) { return x.id === REVOKE_ID; });
+  if (!r || r.revoked) return;
+  r.history[r.history.length - 1].revokeAt = demoNow();
+  refreshRevoke(r);
+  toast("演示：该次核销已标记为撤销");
+};
+document.getElementById("btnDemoRewrite").onclick = function () {
+  var r = ROWS.find(function (x) { return x.id === REVOKE_ID; });
+  if (!r || !r.revoked) return;
+  var prev = r.history[r.history.length - 1];
+  r.history.push({ at: demoNow(), amt: prev.amt, note: "再次核销" });
+  refreshRevoke(r);
+  toast("演示：已按最新核销记录更新列表");
+};
+
 function occFlowHtml() {
   return "" +
     "<div class=\"flow-sec\">① 配置与准入</div>" +
@@ -1032,10 +1163,12 @@ function occFlowHtml() {
     "<div class=\"flow-arrow\">→</div>" +
     "<div class=\"flow-box warn\"><b>待线下部门扣</b>仅部门扣</div>" +
     "<div class=\"flow-arrow\">→</div>" +
-    "<div class=\"flow-box ok\"><b>已下发</b>提成/表外/不算<br>或线下完成</div>" +
+    "<div class=\"flow-box ok\"><b>已下发</b>提成扣/毛利扣/不算<br>或线下完成</div>" +
     "</div>" +
-    "<p class=\"flow-note\">待财务 →(部门扣)→ 待线下 →(线下完成)→ 已下发；待财务 →(提成/表外/不算)→ 已下发。<br>" +
-    "已下发/待线下：提成未发放可改确认方式；已发放禁止。重算/撤销核销：状态不变。<br>" +
+    "<p class=\"flow-note\">待财务 →(部门扣)→ 待线下 →(线下完成)→ 已下发；待财务 →(提成扣/毛利扣/不算)→ 已下发。<br>" +
+    "提成扣、毛利扣的下发费用类型均为「资金成本占用费」。<br>" +
+    "已下发/待线下：提成未发放可改确认方式；已发放禁止。重算：状态不变。<br>" +
+    "撤销核销：每次撤销把该次核销标记为撤销；再次核销后列表以最新记录为准；点击「核销已撤销 / 撤销记录」查看历史。<br>" +
     "口径：<a href=\"../收款/5.0/资金占用管理-完整方案-20261212.md\" target=\"_blank\">完整方案 MD</a> · <a href=\"资金占用报表-MVP-PRD-交互稿.html#states\" target=\"_blank\">交互 PRD · 状态流转</a></p>";
 }
 

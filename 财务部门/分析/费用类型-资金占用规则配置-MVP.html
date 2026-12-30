@@ -154,6 +154,12 @@
       padding: 10px 16px; border-top: 1px solid var(--line);
       display: flex; justify-content: flex-end; gap: 8px;
     }
+    .modal.batch { width: 840px; }
+    .batch-summary {
+      margin: 0 0 14px; padding: 9px 11px; border: 1px solid #91caff;
+      border-radius: 3px; background: #e6f4ff; color: #0958d9; line-height: 1.55;
+    }
+    .batch-tip { margin: 0 0 8px; color: #595959; font-size: 12px; }
 
     .basic-sec {
       font-weight: 700; margin: 0 0 12px; padding-left: 8px;
@@ -194,6 +200,7 @@
     .rules-table { width: 100%; min-width: 0; }
     .rules-table th, .rules-table td { padding: 6px; white-space: normal; border-bottom: 1px solid #f0f0f0; }
     .rules-table select, .rules-table input { min-width: 0; width: 100%; height: 28px; border: 1px solid #d9d9d9; border-radius: 2px; }
+    .start-note { margin-top: 4px; color: #8c8c8c; font-size: 11px; line-height: 1.45; }
 
     .toast {
       position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
@@ -305,7 +312,7 @@
       <a href="../5.0-模块导航.html">← 财务 5</a>
       <a href="../收款/5.0/资金占用管理-完整方案-20261212.md">完整方案</a>
       <a href="资金占用报表-MVP.html">资金占用报表</a>
-      <a href="../收款/客户管理-中信保合同账期-MVP.html">客户管理·计费策略</a>
+      <a href="../收款/客户管理-中信保合同账期-MVP.html#occ5">客户管理·计费策略</a>
       <a href="资金占用报表-MVP-PRD-交互稿.html">交互 PRD</a>
       <span>平台管理员(ADMIN)</span>
     </div>
@@ -339,6 +346,7 @@
         <button type="button" class="btn primary" id="btnQuery">查询数据</button>
         <button type="button" class="btn primary" id="btnAdd">新增数据</button>
         <button type="button" class="btn primary" id="btnEdit" disabled>编辑数据</button>
+        <button type="button" class="btn primary" id="btnBatch" disabled>批量编辑</button>
         <button type="button" class="btn" id="btnHist" disabled title="查看该费用类型资金占用规则变更">查看历史</button>
       </div>
 
@@ -352,7 +360,7 @@
         <table>
           <thead>
             <tr>
-              <th style="width:36px"></th>
+              <th style="width:36px"><input type="checkbox" id="checkAll" title="全选当前查询结果" /></th>
               <th>序号</th>
               <th>费用类型编号</th>
               <th>费用类型名称</th>
@@ -494,6 +502,59 @@
   </div>
 </div>
 
+<div class="mask" id="batchMask">
+  <div class="modal batch">
+    <div class="modal-hd">
+      <h3>批量编辑费用类型</h3>
+      <button type="button" class="close" id="btnBatchClose">×</button>
+    </div>
+    <div class="modal-bd">
+      <p class="batch-summary">已选 <b id="batchCount">0</b> 个费用类型。以下配置以第一个选中费用类型为初始值；保存后将统一覆盖全部已选费用类型。</p>
+      <div class="basic-sec">批量编辑字段</div>
+      <div class="basic-grid">
+        <div class="fi">
+          <label class="req">客户是否锁定</label>
+          <div class="radios">
+            <label><input type="radio" name="batchLock" value="是" /> 是</label>
+            <label><input type="radio" name="batchLock" value="否" /> 否</label>
+          </div>
+        </div>
+        <div class="fi">
+          <label class="req">是否生成业务员成本</label>
+          <div class="radios">
+            <label><input type="radio" name="batchCost" value="是" /> 是</label>
+            <label><input type="radio" name="batchCost" value="否" /> 否</label>
+          </div>
+        </div>
+      </div>
+      <div class="block">
+        <div class="block-hd">资金占用规则</div>
+        <div class="block-bd">
+          <div class="form-grid" style="margin-bottom:10px">
+            <label class="lab">是否纳入资金占用</label>
+            <div class="radios span3">
+              <label><input type="radio" name="batchInclude" value="是" /> 是</label>
+              <label><input type="radio" name="batchInclude" value="否" /> 否</label>
+            </div>
+          </div>
+          <p class="batch-tip">保存后将以下规则统一覆盖到已选费用类型；每条费用类型均会保留独立的变更历史。</p>
+          <div id="batchRuleEditor">
+            <table class="rules-table">
+              <thead><tr><th style="width:28%">适用范围</th><th style="width:36%">应结款起算时间</th><th style="width:24%">生效日期</th><th style="width:12%">操作</th></tr></thead>
+              <tbody id="batchRuleRows"></tbody>
+            </table>
+            <div style="margin-top:8px"><button type="button" class="btn" id="btnBatchAddRule">+ 增加覆盖规则</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button type="button" class="btn" id="btnBatchCancel">取消</button>
+      <button type="button" class="btn primary" id="btnBatchSave">确定</button>
+    </div>
+  </div>
+</div>
+
 <div class="mask mask-hist" id="histMask">
   <div class="modal hist">
     <div class="modal-hd">
@@ -536,7 +597,8 @@
 <div class="toast" id="toast"></div>
 
 <script>
-var START_OPTS = ["到货时间", "开船时间", "费用确认时间", "报关放行/税单日期"];
+var START_OPTS = ["到货时间", "开船时间", "费用确认时间", "到港时间"];
+var START_NOTES = { "费用确认时间": "取应付对应费用类型的创建时间" };
 var SCOPE_OPTS = ["全部", "整柜", "非整柜"];
 var FAIL_OPTS = ["待补数据（不按 0 算）"];
 var FAIL0 = FAIL_OPTS[0];
@@ -563,6 +625,8 @@ var activeDomain = "销售费用";
 var selectedIdx = -1;
 var editIndex = -1;
 var draftRules = [];
+var batchSelected = {};
+var batchDraftRules = [];
 var colFilters = {};
 var histFocusCode = "";
 
@@ -648,13 +712,27 @@ function filtered() {
     return true;
   });
 }
+function selectedBatchIndexes() {
+  return Object.keys(batchSelected).map(Number).filter(function (idx) {
+    return batchSelected[idx] && FEES[idx];
+  });
+}
+function updateToolbar(list) {
+  var batchCount = selectedBatchIndexes().length;
+  document.getElementById("btnEdit").disabled = selectedIdx < 0;
+  document.getElementById("btnHist").disabled = selectedIdx < 0;
+  document.getElementById("btnBatch").disabled = batchCount < 1;
+  var all = list && list.length && list.every(function (f) { return !!batchSelected[f._idx]; });
+  document.getElementById("checkAll").checked = !!all;
+  document.getElementById("checkAll").indeterminate = !!(list && list.some(function (f) { return batchSelected[f._idx]; }) && !all);
+}
 function render() {
   var list = filtered();
   document.getElementById("tbody").innerHTML = list.map(function (f, i) {
     var idx = f._idx;
-    var sel = idx === selectedIdx ? " selected" : "";
+    var sel = (idx === selectedIdx || batchSelected[idx]) ? " selected" : "";
     return "<tr class=\"" + sel + "\" data-idx=\"" + idx + "\">" +
-      "<td><input type=\"radio\" name=\"rowPick\" " + (idx === selectedIdx ? "checked" : "") + " data-pick=\"" + idx + "\" /></td>" +
+      "<td><input type=\"checkbox\" " + (batchSelected[idx] ? "checked" : "") + " data-batch=\"" + idx + "\" title=\"选择用于批量编辑\" /></td>" +
       "<td>" + (i + 1) + "</td>" +
       "<td class=\"mono\">" + esc(f.code) + "</td>" +
       "<td>" + esc(f.name) + "</td>" +
@@ -674,8 +752,7 @@ function render() {
       "</tr>";
   }).join("") || "<tr><td colspan=\"16\" style=\"text-align:center;color:#8c8c8c;padding:36px\">暂无数据</td></tr>";
   document.getElementById("pagerText").textContent = "共 " + list.length + " 条 · 当前页签：" + activeDomain;
-  document.getElementById("btnEdit").disabled = selectedIdx < 0;
-  document.getElementById("btnHist").disabled = selectedIdx < 0;
+  updateToolbar(list);
 }
 function rulesSnap(rules) {
   return (rules || []).map(function (r) {
@@ -744,6 +821,16 @@ function optHtml(list, val) {
     return "<option" + (x === val ? " selected" : "") + ">" + esc(x) + "</option>";
   }).join("");
 }
+function startNoteHtml(start) {
+  var note = START_NOTES[start];
+  return note ? "<div class=\"start-note\">" + esc(note) + "</div>" : "";
+}
+function syncStartNote(select) {
+  var td = select.parentNode;
+  var note = td.querySelector(".start-note");
+  if (note) note.remove();
+  if (START_NOTES[select.value]) td.insertAdjacentHTML("beforeend", startNoteHtml(select.value));
+}
 function renderRuleRows() {
   var tb = document.getElementById("ruleRows");
   if (!draftRules.length) {
@@ -753,11 +840,109 @@ function renderRuleRows() {
   tb.innerHTML = draftRules.map(function (r, i) {
     return "<tr>" +
       "<td><select data-k=\"scope\" data-i=\"" + i + "\">" + optHtml(SCOPE_OPTS, r.scope) + "</select></td>" +
-      "<td><select data-k=\"start\" data-i=\"" + i + "\">" + optHtml(START_OPTS, r.start) + "</select></td>" +
+      "<td><select data-k=\"start\" data-i=\"" + i + "\">" + optHtml(START_OPTS, r.start) + "</select>" + startNoteHtml(r.start) + "</td>" +
       "<td><input type=\"date\" data-k=\"effective\" data-i=\"" + i + "\" value=\"" + esc(r.effective || "") + "\" /></td>" +
       "<td><button type=\"button\" class=\"btn link\" data-del=\"" + i + "\">删除</button></td>" +
       "</tr>";
   }).join("");
+}
+function renderBatchRuleRows() {
+  var tb = document.getElementById("batchRuleRows");
+  if (!batchDraftRules.length) {
+    tb.innerHTML = "<tr><td colspan=\"4\" style=\"text-align:center;color:#8c8c8c;padding:12px\">请至少增加一条规则</td></tr>";
+    return;
+  }
+  tb.innerHTML = batchDraftRules.map(function (r, i) {
+    return "<tr>" +
+      "<td><select data-bk=\"scope\" data-bi=\"" + i + "\">" + optHtml(SCOPE_OPTS, r.scope) + "</select></td>" +
+      "<td><select data-bk=\"start\" data-bi=\"" + i + "\">" + optHtml(START_OPTS, r.start) + "</select>" + startNoteHtml(r.start) + "</td>" +
+      "<td><input type=\"date\" data-bk=\"effective\" data-bi=\"" + i + "\" value=\"" + esc(r.effective || "") + "\" /></td>" +
+      "<td><button type=\"button\" class=\"btn link\" data-bdel=\"" + i + "\">删除</button></td>" +
+      "</tr>";
+  }).join("");
+}
+function updateBatchRuleVisibility() {
+  /* 与单条编辑一致：规则表始终展示，可直接维护；选择“不纳入”时保存会清空规则。 */
+  document.getElementById("batchRuleEditor").style.display = "block";
+}
+function openBatchModal() {
+  var ids = selectedBatchIndexes();
+  var count = ids.length;
+  if (!count) { toast("请先勾选费用类型"); return; }
+  var seed = FEES[ids[0]];
+  document.getElementById("batchCount").textContent = count;
+  setRadio("batchLock", seed.lock || "否");
+  setRadio("batchCost", seed.cost || "是");
+  setRadio("batchInclude", seed.include || "是");
+  batchDraftRules = (seed.rules || []).map(function (r) {
+    return { scope:r.scope, start:r.start, effective:r.effective, fail:r.fail || FAIL0, id:r.id || "" };
+  });
+  if (!batchDraftRules.length) {
+    batchDraftRules = [{ scope:"全部", start:"到货时间", effective:"2026-01-01", fail:FAIL0, id:"" }];
+  }
+  renderBatchRuleRows();
+  updateBatchRuleVisibility();
+  document.getElementById("batchMask").classList.add("open");
+}
+function closeBatchModal() {
+  document.getElementById("batchMask").classList.remove("open");
+}
+function validateBatchRules() {
+  var scopes = {};
+  if (!batchDraftRules.length) { toast("纳入资金占用时请至少配置一条规则"); return false; }
+  for (var i = 0; i < batchDraftRules.length; i++) {
+    var scope = batchDraftRules[i].scope;
+    if (scopes[scope]) { toast("同一适用范围只能有一条规则"); return false; }
+    scopes[scope] = 1;
+  }
+  return true;
+}
+function saveBatchModal() {
+  var ids = selectedBatchIndexes();
+  var lock = (document.querySelector("input[name=batchLock]:checked") || {}).value;
+  var cost = (document.querySelector("input[name=batchCost]:checked") || {}).value;
+  var include = (document.querySelector("input[name=batchInclude]:checked") || {}).value;
+  if (!ids.length) { closeBatchModal(); toast("未选择费用类型"); return; }
+  if (!lock || !cost || !include) { toast("请完整设置批量编辑字段"); return; }
+  if (include === "是" && !validateBatchRules()) return;
+
+  var changedCount = 0;
+  ids.forEach(function (idx) {
+    var fee = FEES[idx];
+    var changes = [];
+    if (lock && fee.lock !== lock) {
+      changes.push("客户是否锁定：" + (fee.lock || "否") + " → <b>" + lock + "</b>");
+      fee.lock = lock;
+    }
+    if (cost && fee.cost !== cost) {
+      changes.push("是否生成业务员成本：" + (fee.cost || "否") + " → <b>" + cost + "</b>");
+      fee.cost = cost;
+    }
+    if (include) {
+      var beforeRule = { include:fee.include || "否", rules:JSON.parse(JSON.stringify(fee.rules || [])) };
+      var nextRules = include === "是" ? batchDraftRules.map(function (r, ruleIdx) {
+        return {
+          scope:r.scope, start:r.start, effective:r.effective, fail:r.fail || FAIL0,
+          id:"R-" + fee.code + "-BATCH-" + (ruleIdx + 1)
+        };
+      }) : [];
+      var changedRule = beforeRule.include !== include || rulesSnap(beforeRule.rules) !== rulesSnap(nextRules);
+      if (changedRule) {
+        fee.include = include;
+        fee.rules = nextRules;
+        changes.push(describeRuleChange(beforeRule, { include:include, rules:nextRules }));
+      }
+    }
+    if (changes.length) {
+      changedCount++;
+      pushHistory(fee.code, fee.name, "批量编辑：" + changes.join("；"));
+    }
+  });
+  selectedIdx = ids[0];
+  batchSelected = {};
+  closeBatchModal();
+  render();
+  toast(changedCount ? ("已批量更新 " + changedCount + " 条，并写入变更历史") : "所选字段与原值一致，未产生修改");
 }
 function setRadio(name, val) {
   document.querySelectorAll("input[name=\"" + name + "\"]").forEach(function (n) { n.checked = n.value === val; });
@@ -873,6 +1058,7 @@ document.getElementById("btnEdit").onclick = function () {
   if (selectedIdx < 0) { toast("请先勾选一行"); return; }
   openModal(selectedIdx);
 };
+document.getElementById("btnBatch").onclick = openBatchModal;
 document.getElementById("btnHist").onclick = function () {
   if (selectedIdx < 0) { toast("请先勾选一行"); return; }
   openHistory(FEES[selectedIdx].code);
@@ -890,6 +1076,15 @@ document.getElementById("histMask").addEventListener("click", function (e) {
 document.getElementById("btnClose").onclick = closeModal;
 document.getElementById("btnCancel").onclick = closeModal;
 document.getElementById("btnSave").onclick = saveModal;
+document.getElementById("btnBatchClose").onclick = closeBatchModal;
+document.getElementById("btnBatchCancel").onclick = closeBatchModal;
+document.getElementById("btnBatchSave").onclick = saveBatchModal;
+document.querySelectorAll("input[name=batchInclude]").forEach(function (el) {
+  el.onchange = updateBatchRuleVisibility;
+});
+document.getElementById("batchMask").addEventListener("click", function (e) {
+  if (e.target === document.getElementById("batchMask")) closeBatchModal();
+});
 function doQuery() { render(); toast("已查询 " + filtered().length + " 条"); }
 document.getElementById("btnQuery").onclick = doQuery;
 document.getElementById("btnQueryTop").onclick = doQuery;
@@ -898,6 +1093,7 @@ document.getElementById("btnReset").onclick = function () {
   colFilters = {};
   document.querySelectorAll(".col-filter").forEach(function (el) { el.value = ""; });
   selectedIdx = -1;
+  batchSelected = {};
   render();
   toast("已重置");
 };
@@ -907,6 +1103,7 @@ document.querySelectorAll(".fee-tabs button").forEach(function (btn) {
     document.querySelectorAll(".fee-tabs button").forEach(function (b) { b.classList.remove("on"); });
     btn.classList.add("on");
     selectedIdx = -1;
+    batchSelected = {};
     render();
   };
 });
@@ -921,6 +1118,7 @@ document.getElementById("ruleRows").addEventListener("change", function (e) {
   var el = e.target, i = el.getAttribute("data-i"), k = el.getAttribute("data-k");
   if (i == null || !k) return;
   draftRules[Number(i)][k] = el.value;
+  if (k === "start") syncStartNote(el);
 });
 document.getElementById("ruleRows").addEventListener("click", function (e) {
   var btn = e.target.closest("[data-del]");
@@ -928,7 +1126,38 @@ document.getElementById("ruleRows").addEventListener("click", function (e) {
   draftRules.splice(Number(btn.getAttribute("data-del")), 1);
   renderRuleRows();
 });
+document.getElementById("btnBatchAddRule").onclick = function () {
+  batchDraftRules.push({
+    scope: batchDraftRules.some(function (r) { return r.scope === "整柜"; }) ? "非整柜" : "整柜",
+    start: "开船时间", effective: "2026-01-01", fail: FAIL0, id: ""
+  });
+  renderBatchRuleRows();
+};
+document.getElementById("batchRuleRows").addEventListener("change", function (e) {
+  var el = e.target, i = el.getAttribute("data-bi"), k = el.getAttribute("data-bk");
+  if (i == null || !k) return;
+  batchDraftRules[Number(i)][k] = el.value;
+  if (k === "start") syncStartNote(el);
+});
+document.getElementById("batchRuleRows").addEventListener("click", function (e) {
+  var btn = e.target.closest("[data-bdel]");
+  if (!btn) return;
+  batchDraftRules.splice(Number(btn.getAttribute("data-bdel")), 1);
+  renderBatchRuleRows();
+});
+document.getElementById("checkAll").addEventListener("change", function () {
+  var checked = this.checked;
+  filtered().forEach(function (f) { batchSelected[f._idx] = checked; });
+  render();
+});
+document.getElementById("tbody").addEventListener("change", function (e) {
+  var input = e.target.closest("input[data-batch]");
+  if (!input) return;
+  batchSelected[Number(input.getAttribute("data-batch"))] = input.checked;
+  render();
+});
 document.getElementById("tbody").addEventListener("click", function (e) {
+  if (e.target.closest("input[data-batch]")) return;
   var tr = e.target.closest("tr[data-idx]");
   if (!tr) return;
   selectedIdx = Number(tr.getAttribute("data-idx"));
@@ -947,6 +1176,7 @@ document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape") return;
   if (document.getElementById("docMask").classList.contains("open")) closeDoc();
   else if (document.getElementById("histMask").classList.contains("open")) closeHistory();
+  else if (document.getElementById("batchMask").classList.contains("open")) closeBatchModal();
   else closeModal();
 });
 
@@ -956,9 +1186,10 @@ var FEATURE_DOC = {
   bullets: [
     "是否纳入=否：该费用类型不参与资金占用计算，也不进待补。",
     "纳入=是：至少一条规则；同一适用范围仅一条；「全部」为默认，「整柜/非整柜」可覆盖。",
-    "应结款起算时间：默认到货时间；可改为开船时间等其他业务节点。",
+    "应结款起算时间：默认到货时间；可选开船时间、费用确认时间、到港时间。费用确认时间取应付对应费用类型的创建时间。",
     "生效日期：规则版本起点；历史费用按业务日命中当时有效规则，后改配置不改写已出单结果。",
-    "查看历史：列表勾选或弹窗入口；记录纳入/起算/生效日等变更（操作人、时间、内容）。"
+    "查看历史：列表勾选或弹窗入口；记录纳入/起算/生效日等变更（操作人、时间、内容）。",
+    "批量编辑：勾选多条费用类型后，直接复用单条编辑的字段与规则表；打开后以第一条选中数据为初始值，保存时统一覆盖全部已选数据，每条变更独立写入历史。"
   ]
 };
 
@@ -976,7 +1207,7 @@ var INTERACT_POINTS = [
   {
     pin: 3, title: "应结款起算时间", kind: "配置 · 取值方式",
     summary: "决定基准时间 T0 从哪个业务节点取值。",
-    body: ["起算口径要可配置、可追溯。", "下拉默认到货时间；可改为开船时间、费用确认时间等。", "新增规则默认写入到货时间。"]
+    body: ["起算口径要可配置、可追溯。", "下拉默认到货时间；可选开船时间、费用确认时间、到港时间。", "费用确认时间取应付对应费用类型的创建时间。", "新增规则默认写入到货时间。"]
   },
   {
     pin: 4, title: "生效日期（规则版本）", kind: "配置",
@@ -992,6 +1223,11 @@ var INTERACT_POINTS = [
     pin: 6, title: "与资金占用报表联动", kind: "下游",
     summary: "全核销后按命中规则取 T0，算出占用进待财务处理。",
     body: ["配置服务于出单与确认。", "报表红底列展示应结款基准、T0、占用费用等。", "命中规则取 T0（默认到货）后出单；确认后按处理方式下发。"]
+  },
+  {
+    pin: 7, title: "批量编辑费用类型", kind: "效率 · 追溯",
+    summary: "对多条费用类型统一维护客户锁定、业务员成本与资金占用规则。",
+    body: ["同类费用常需要按同一财务口径集中调整。", "表格首列多选后，工具栏打开「批量编辑」；直接展示单条编辑中的单选项与规则表。", "保存时统一覆盖客户锁定、业务员成本和资金规则；每条费用类型独立校验并写入变更历史。"]
   }
 ];
 
@@ -1019,7 +1255,7 @@ function flowHtml() {
     "<div class=\"flow-arrow\">→</div>" +
     "<div class=\"flow-box\"><b>按业务日匹配规则</b>生效版本 · 整柜优先</div>" +
     "<div class=\"flow-arrow\">→</div>" +
-    "<div class=\"flow-box\"><b>取起算时间 T0</b>到货 / 开船 / …</div>" +
+    "<div class=\"flow-box\"><b>取起算时间 T0</b>到货 / 开船 / 费用确认 / 到港</div>" +
     "</div>" +
     "<div class=\"flow-lane\">" +
     "<div class=\"flow-box ok\"><b>取 T0（默认到货时间）</b>算占用天数与费用</div>" +

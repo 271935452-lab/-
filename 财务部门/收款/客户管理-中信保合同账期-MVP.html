@@ -161,6 +161,19 @@
     .formula-box{margin-top:10px;padding:10px 12px;border:1px solid #ffe58f;background:#fffbe6;border-radius:4px;font-size:12px;color:#614700;line-height:1.6}
     .formula-box b{color:#ad6800}
     .formula-box code{font-family:Consolas,"Courier New",monospace;font-size:11px}
+    .occ-v5-mark{display:inline-block;padding:0 4px;height:16px;line-height:14px;border-radius:2px;font-size:10px;font-weight:700;border:1px solid #91caff;background:#e6f4ff;color:#0958d9;vertical-align:1px;margin-left:2px}
+    .occ-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .occ-card{border:1px solid var(--line);border-radius:4px;padding:12px 14px;background:#fff}
+    .occ-card h4{margin:0 0 4px;font-size:14px;display:flex;align-items:center;gap:6px}
+    .occ-card .occ-desc{margin:0 0 10px;color:#8c8c8c;font-size:12px}
+    .occ-card .grid2{grid-template-columns:1fr 1fr}
+    .occ-err{color:#cf1322;font-size:12px;margin-top:6px;min-height:16px}
+    .occ-list{max-height:220px;overflow:auto;border:1px solid var(--line);margin-bottom:12px}
+    .occ-list table{min-width:0;width:100%}
+    .occ-pin{position:sticky;background:#fff;z-index:2}
+    th.occ-pin{background:#fafafa;z-index:3}
+    .occ-pin-end{box-shadow:2px 0 4px rgba(0,0,0,.08)}
+    @media(max-width:800px){.occ-pair{grid-template-columns:1fr}}
     .new-section.occ5{border-color:#91caff;background:#f0f7ff}
     .new-section.occ5 .sec{color:#0958d9;border-color:#1677ff}
     .mk.v6{display:inline-block;padding:0 4px;height:16px;line-height:14px;border-radius:2px;font-size:10px;font-weight:700;border:1px solid #b7eb8f;background:#f6ffed;color:#237804;vertical-align:1px;margin-left:2px}
@@ -265,20 +278,20 @@
         <div class="f new-filter"><label>投保月份</label><input type="month" aria-label="投保月份" /></div>
         <div class="f"><label>合同状态</label><select><option>全部</option><option>已签订</option><option>未签订</option><option>即将到期</option><option>已到期</option></select></div>
         <div class="f"><label>账期申请状态</label><select><option>全部</option><option>可申请</option><option>审核中</option><option>观察期</option><option>已通过</option><option>已驳回</option><option>未申请</option></select></div>
-        <div class="f v5-filter"><label>历史计费策略</label>
+        <div class="f v5-filter"><label>资金占用计费策略</label>
           <select id="qOccStrategy">
             <option value="">全部</option>
             <option>标准策略</option>
-            <option>德邦分段策略</option>
+            <option>分段策略</option>
             <option>不计费</option>
           </select>
         </div>
       </div>
-      <div class="query-actions"><button class="btn" id="moreFilterBtn" onclick="toggleMoreFilters()">更多筛选</button><button class="btn" onclick="notify('筛选已重置')">数据重置</button></div>
+      <div class="query-actions"><button class="btn" id="moreFilterBtn" onclick="toggleMoreFilters()">更多筛选</button><button class="btn" onclick="resetOccFilter()">数据重置</button></div>
 
       <div class="toolbar">
         <span class="req-no" data-prd-key="actions" aria-label="查看功能 PRD">2</span>
-        <button class="btn primary" onclick="notify('已查询')">查询数据</button>
+        <button class="btn primary" onclick="applyOccFilter()">查询数据</button>
         <button class="btn primary" onclick="openAdd()">+ 新增数据</button>
         <button class="btn" onclick="openEdit()">编辑数据</button>
         <button class="btn" onclick="openDetail()">查看详情</button>
@@ -294,7 +307,8 @@
         <button class="btn ghost v6-action" onclick="window.open('6.0账期/客户账期与授信管理-6.0-MVP.html','_blank')">账期与授信 6.0 <span class="mk v6">6.0</span></button>
         <button class="btn ghost v6-action" onclick="window.open('6.0账期/账期与授信规则配置-6.0-MVP.html','_blank')">6.0 规则配置</button>
         <button class="btn ghost new-action" onclick="openTerms()">历史合同账期配置</button>
-        <button class="btn ghost v5-action" onclick="openOccStrategy()">维护历史计费策略</button>
+        <button class="btn ghost v5-action" id="btnOccConfig" onclick="openOccConfig()">资金占用策略配置 <span class="occ-v5-mark">5.0</span></button>
+        <button class="btn ghost v5-action" id="btnOccBatch" onclick="openOccBatch()">批量维护计费策略 <span class="occ-v5-mark">5.0</span></button>
         <button class="btn ghost" onclick="openTermsV6('TX00558','manual')">账期申请 <span class="mk v6">6.0</span></button>
         <button class="btn">批量修改账期</button>
         <button class="btn">批量修改业务员</button>
@@ -325,7 +339,7 @@
         <table aria-label="客户列表">
           <thead>
             <tr>
-              <th><input type="checkbox" checked /> <span class="req-no" data-prd-key="list" aria-label="查看列表 PRD">3</span></th>
+              <th><input type="checkbox" id="occCheckAll" aria-label="全选客户" /> <span class="req-no" data-prd-key="list" aria-label="查看列表 PRD">3</span></th>
               <th>序号</th>
               <th>客户代码</th>
               <th>客户简称</th>
@@ -343,8 +357,8 @@
               <th class="new-col">推荐账期 <span class="mk v6">6.0</span></th>
               <th class="new-col">结算账期 <span class="mk v6">6.0</span></th>
               <th class="new-col">账期天数</th>
-              <th class="v5-col">历史资金占用计费策略</th>
-              <th class="v5-col">历史策略参数</th>
+              <th class="v5-col" id="occColHead">资金占用计费策略</th>
+              <th class="v5-col">策略参数</th>
               <th>账期申请状态 <span class="mk v6">6.0</span></th>
               <th class="new-col">统一社会信用代码</th>
               <th class="new-col">上月欠款</th>
@@ -374,8 +388,8 @@
               <td><span class="tag t-r">月结+15</span></td>
               <td><span class="tag t-r">月结+30</span></td>
               <td>30</td>
-                            <td class="v5-col"><span class="tag t-b">标准策略</span> <button class="link" onclick="openOccStrategy('TX00558')">维护</button></td>
-              <td class="v5-col">免计30天 · 60天内4% · 超档8%</td>
+              <td class="v5-col" data-occ="TX00558"></td>
+              <td class="v5-col" data-occ-param="TX00558"></td>
               <td><span class="tag t-o">系统整改 · 待业务经理</span></td>
               <td>91440300MA5XXXXX1A</td>
               <td>CNY 28,600.00</td>
@@ -404,8 +418,8 @@
               <td><span class="tag t-r">月结+5</span></td>
               <td><span class="tag t-r">月结+15</span></td>
               <td>15</td>
-              <td class="v5-col"><span class="tag t-o">德邦分段策略</span> <button class="link" onclick="openOccStrategy('TX00612')">维护</button></td>
-              <td class="v5-col">免计30天 · 60天内4% · 超档8% · 深圳DP</td>
+              <td class="v5-col" data-occ="TX00612"></td>
+              <td class="v5-col" data-occ-param="TX00612"></td>
               <td><span class="tag t-o">系统整改 · 待业务经理</span></td>
               <td>91441900MA5YYYYY2B</td>
               <td>CNY 0.00</td>
@@ -433,8 +447,8 @@
               <td><span class="tag t-r">月结+5</span></td>
               <td><span class="tag t-r">周结+5</span></td>
               <td>5</td>
-              <td class="v5-col"><span class="tag t-b">标准策略</span> <button class="link" onclick="openOccStrategy('TX00701')">维护</button></td>
-              <td class="v5-col">免计30天 · 60天内4% · 超档8%</td>
+              <td class="v5-col" data-occ="TX00701"></td>
+              <td class="v5-col" data-occ-param="TX00701"></td>
               <td><span class="tag t-gray">未申请</span></td>
               <td>91440101MA5ZZZZZ3C</td>
               <td>CNY 12,400.00</td>
@@ -463,8 +477,8 @@
               <td><span class="tag t-r">月结+5</span></td>
               <td>半月结+7</td>
               <td>7</td>
-              <td class="v5-col"><span class="tag t-gray">不计费</span> <button class="link" onclick="openOccStrategy('TX00788')">维护</button></td>
-              <td class="v5-col">财务指定免计费</td>
+              <td class="v5-col" data-occ="TX00788"></td>
+              <td class="v5-col" data-occ-param="TX00788"></td>
               <td><span class="tag t-b">D 类</span></td>
               <td>US-EIN-12-3456789</td>
               <td>USD 4,200.00</td>
@@ -493,8 +507,8 @@
               <td><span class="tag t-gray">现结</span></td>
               <td>现结</td>
               <td>0</td>
-              <td class="v5-col"><span class="tag t-b">标准策略</span> <button class="link" onclick="openOccStrategy()">维护</button></td>
-              <td class="v5-col">系统默认</td>
+              <td class="v5-col" data-occ="DRAFT-E"></td>
+              <td class="v5-col" data-occ-param="DRAFT-E"></td>
               <td><span class="tag t-gray">未申请</span></td>
               <td></td>
               <td>—</td>
@@ -1290,22 +1304,14 @@
 
 
         <div class="new-section occ5">
-          <div class="sec">历史资金占用计费策略</div>
-          <p class="form-note">财务维护；默认标准策略；允许按客户改免计天数 / 档位 / 利率。保存后资金占用报表按本客户策略计费。</p>
+          <div class="sec">资金占用计费策略</div>
+          <p class="form-note">新客户默认使用标准策略。免计天数、档位和利率在工具栏「资金占用策略配置」中统一维护。</p>
           <div class="grid3">
             <div class="fi"><label class="req">计费策略</label>
-              <select id="custOccStrategy" onchange="syncOccFormHint()">
-                <option selected>标准策略</option>
-                <option>德邦分段策略</option>
-                <option>不计费</option>
-              </select>
-              <div class="hint" id="custOccHint">超过 60 天按全部天数 × 8%，不分段。</div>
+              <select id="custOccStrategy" data-occ-customer="${editing?'TX00558':''}" onchange="syncOccFormHint()">${occOptions(editing?occCustomers.TX00558.strategy:OCC_DEFAULT)}</select>
+              <div class="hint" id="custOccHint"></div>
             </div>
-            <div class="fi"><label>免计天数</label><input id="custOccFree" type="number" min="0" value="30" /></div>
-            <div class="fi"><label>第一档上限（天）</label><input id="custOccCap" type="number" min="1" value="60" /></div>
-            <div class="fi"><label>第一档年化利率 %</label><input id="custOccRate1" type="number" step="0.01" min="0" value="4" /></div>
-            <div class="fi"><label>第二档年化利率 %</label><input id="custOccRate2" type="number" step="0.01" min="0" value="8" /></div>
-            <div class="fi"><label>策略备注</label><input id="custOccRemark" placeholder="如：战略客户免计费 / 特批参数" /></div>
+            <div class="fi" style="grid-column:span 2"><label>策略参数</label><input id="custOccParam" readonly /></div>
           </div>
           <div class="formula-box" id="custOccPreview"></div>
         </div>
@@ -1341,77 +1347,221 @@
       if(rating){savedCustomerRating=rating.dataset.mode==='manual-a'?rating.value:ratingBySettlementTerm(settlementTerm&&settlementTerm.value||'现结');}
       const listRating=document.getElementById('customerRating-TX00558');
       if(listRating)listRating.innerHTML=customerRatingTag(savedCustomerRating);
+      const occSel=document.getElementById('custOccStrategy');
+      if(occSel&&occSel.dataset.occCustomer){occCustomers[occSel.dataset.occCustomer].strategy=occSel.value;renderOccList();}
       notify('客户资料已保存'+(rating?'；客户评级：'+savedCustomerRating+(rating.dataset.mode==='manual-a'?'（A 类人工维护）':'（按结算账期自动匹配）'):'')+'。中国手机号已按 11 位校验；其他不限制；美国号码、座机格式待确认。');
       closeModal();
     }
 
+    var OCC_DEFAULT="标准策略";
     var OCC_STRATEGIES={
-      "标准策略":{tip:"超过 60 天按全部天数 × 8%，不分段。",fit:"默认客户"},
-      "德邦分段策略":{tip:"前 60 天仍按 4%，超出部分按 8%。",fit:"德邦及深圳 DP"},
-      "不计费":{tip:"占用费用恒为 0。",fit:"财务指定客户"}
+      "标准策略":{key:"std",tag:"t-b",tip:"超过第一档上限时，全部天数按第二档利率计算。",fit:"默认客户"},
+      "分段策略":{key:"dp",tag:"t-o",tip:"第一档上限以内按第一档利率，超出部分按第二档利率。",fit:"财务指定客户"},
+      "不计费":{key:"off",tag:"t-gray",tip:"资金占用费用恒为 0。",fit:"财务指定客户"}
     };
-    function syncOccFormHint(){
-      var sel=document.getElementById('custOccStrategy')||document.getElementById('occStrategy');
-      if(!sel)return;
-      var name=sel.value;
-      var s=OCC_STRATEGIES[name]||OCC_STRATEGIES["标准策略"];
-      var freeEl=document.getElementById('custOccFree')||document.getElementById('occFree');
-      var capEl=document.getElementById('custOccCap')||document.getElementById('occCap');
-      var r1El=document.getElementById('custOccRate1')||document.getElementById('occRate1');
-      var r2El=document.getElementById('custOccRate2')||document.getElementById('occRate2');
-      var hint=document.getElementById('custOccHint')||document.getElementById('occHint');
-      var preview=document.getElementById('custOccPreview')||document.getElementById('occPreview');
-      var free=Number(freeEl&&freeEl.value)||0;
-      var cap=Number(capEl&&capEl.value)||60;
-      var r1=Number(r1El&&r1El.value)||0;
-      var r2=Number(r2El&&r2El.value)||0;
-      var disabled=name==="不计费";
-      [freeEl,capEl,r1El,r2El].forEach(function(el){ if(el) el.disabled=disabled; });
-      if(hint) hint.textContent=s.tip+" 适用："+s.fit+"；可按客户改参数。";
-      var demo;
-      if(name==="不计费") demo="<code>0</code>";
-      else if(name==="德邦分段策略"){
-        var amt=10000*(cap/365*(r1/100)+(70-cap)/365*(r2/100));
-        demo="<code>10000×["+cap+"÷365×"+r1+"% + "+(70-cap)+"÷365×"+r2+"%] ≈ "+amt.toFixed(2)+"</code>";
-      } else {
-        demo="<code>10000×70÷365×"+r2+"% ≈ "+(10000*70/365*(r2/100)).toFixed(2)+"</code>";
-      }
-      if(preview){
-        preview.innerHTML="<b>"+name+"</b>（免计 ≤"+free+" 天；"+(free+1)+"–"+cap+" 天 ×"+r1+"%；超过 "+cap+" 天按策略）<br>演示：核销人民币 10,000、占用 70 天 → "+demo;
-      }
+    var OCC_CONFIG_NAMES=["标准策略","分段策略"];
+    var OCC_FIELDS=[
+      {k:"free",label:"免计天数",step:"1"},
+      {k:"cap",label:"第一档上限（天）",step:"1"},
+      {k:"rate1",label:"第一档年化利率 %",step:"0.01"},
+      {k:"rate2",label:"第二档年化利率 %",step:"0.01"}
+    ];
+    var occConfig={
+      "标准策略":{free:30,cap:60,rate1:4,rate2:8},
+      "分段策略":{free:30,cap:60,rate1:4,rate2:8}
+    };
+    var occCustomers={};
+    [["TX00558","腾信示例A"],["TX00612","示例直客B"],["TX00701","同行示例C"],["TX00788","海外客户D"],["DRAFT-E","新客E"]].forEach(function(p){
+      occCustomers[p[0]]={code:p[0]==="DRAFT-E"?"待分配":p[0],name:p[1],strategy:OCC_DEFAULT};
+    });
+    var occEditing=[];
+
+    function occTag(name){return '<span class="tag '+OCC_STRATEGIES[name].tag+'">'+name+'</span>';}
+    function occOptions(selected){
+      return Object.keys(OCC_STRATEGIES).map(function(n){return '<option value="'+n+'"'+(n===selected?' selected':'')+'>'+n+(n===OCC_DEFAULT?'（默认）':'')+'</option>';}).join('');
     }
-    function openOccStrategy(code){
-      var map={
-        TX00558:{name:"腾信示例A",code:"TX00558",fin:"陈敏",strategy:"标准策略",free:30,cap:60,rate1:4,rate2:8,remark:""},
-        TX00612:{name:"示例直客B",code:"TX00612",fin:"周倩",strategy:"德邦分段策略",free:30,cap:60,rate1:4,rate2:8,remark:"深圳 DP"},
-        TX00701:{name:"同行示例C",code:"TX00701",fin:"陈敏",strategy:"标准策略",free:30,cap:60,rate1:4,rate2:8,remark:""},
-        TX00788:{name:"海外客户D",code:"TX00788",fin:"财务一组",strategy:"不计费",free:30,cap:60,rate1:4,rate2:8,remark:"财务指定免计费"}
-      };
-      var c=map[code]||map.TX00558;
-      openModal("维护历史资金占用计费策略 · "+c.code,`
-        <div class="notice"><b>挂客户主档：</b>不另开独立页。财务改策略/参数后，资金占用报表按本客户生效参数计费（允许按客户改参数）。</div>
-        <div class="grid2">
-          <div class="fi"><label>客户简称</label><input id="occName" value="${c.name}" readonly /></div>
-          <div class="fi"><label>客户代码</label><input id="occCode" value="${c.code}" readonly /></div>
-          <div class="fi"><label>所属财务</label><input id="occFin" value="${c.fin}" readonly /></div>
-          <div class="fi"><label class="req">计费策略</label>
-            <select id="occStrategy" onchange="syncOccFormHint()">
-              <option${c.strategy==="标准策略"?" selected":""}>标准策略</option>
-              <option${c.strategy==="德邦分段策略"?" selected":""}>德邦分段策略</option>
-              <option${c.strategy==="不计费"?" selected":""}>不计费</option>
-            </select>
-            <div class="hint" id="occHint"></div>
-          </div>
-          <div class="fi"><label>免计天数</label><input id="occFree" type="number" min="0" value="${c.free}" oninput="syncOccFormHint()" /></div>
-          <div class="fi"><label>第一档上限（天）</label><input id="occCap" type="number" min="1" value="${c.cap}" oninput="syncOccFormHint()" /></div>
-          <div class="fi"><label>第一档年化利率 %</label><input id="occRate1" type="number" step="0.01" min="0" value="${c.rate1}" oninput="syncOccFormHint()" /></div>
-          <div class="fi"><label>第二档年化利率 %</label><input id="occRate2" type="number" step="0.01" min="0" value="${c.rate2}" oninput="syncOccFormHint()" /></div>
-          <div class="fi" style="grid-column:1/-1"><label>备注</label><input id="occRemark" value="${c.remark||""}" placeholder="可选：指定原因" /></div>
-        </div>
-        <div class="formula-box" id="occPreview"></div>
-      `,`<button class="btn" onclick="closeModal()">取消</button><button class="btn primary" onclick="notify('已保存计费策略：'+document.getElementById('occStrategy').value+'（演示）');closeModal()">保存</button>`);
+    function occParamText(name){
+      var c=occConfig[name];
+      if(!c)return "不计费";
+      return "免计"+c.free+"天 · "+c.cap+"天内"+c.rate1+"% · 超档"+c.rate2+"%";
+    }
+    function occPreview(name,c){
+      if(!c)return "<b>"+name+"</b><br>资金占用费用 = <code>0</code>";
+      var days=c.cap+10,amt,formula,over;
+      if(name==="分段策略"){
+        amt=10000*(c.cap/365*c.rate1/100+(days-c.cap)/365*c.rate2/100);
+        formula="10000×["+c.cap+"÷365×"+c.rate1+"% + "+(days-c.cap)+"÷365×"+c.rate2+"%]";
+        over="前 "+c.cap+" 天 ×"+c.rate1+"%，超出部分 ×"+c.rate2+"%";
+      }else{
+        amt=10000*days/365*c.rate2/100;
+        formula="10000×"+days+"÷365×"+c.rate2+"%";
+        over="全部天数 ×"+c.rate2+"%";
+      }
+      return "<b>"+name+"</b><br>≤"+c.free+" 天免计；"+(c.free+1)+"–"+c.cap+" 天 ×"+c.rate1+"%；超过 "+c.cap+" 天："+over+
+        "<br>演示：核销人民币 10,000、占用 "+days+" 天 → <code>"+formula+" ≈ "+amt.toFixed(2)+"</code>";
+    }
+    function occRows(){return [...document.querySelector('table[aria-label="客户列表"]').tBodies[0].rows];}
+    function occRowId(tr){var cell=tr.querySelector('[data-occ]');return cell?cell.dataset.occ:'';}
+    function occBox(tr){return tr.cells[0].querySelector('input[type=checkbox]');}
+    function renderOccList(){
+      occRows().forEach(function(tr){
+        var id=occRowId(tr),c=occCustomers[id];
+        if(!c)return;
+        tr.querySelector('[data-occ]').innerHTML=occTag(c.strategy)+' <button class="link" onclick="openOccStrategy(\''+id+'\')">维护</button>';
+        tr.querySelector('[data-occ-param]').textContent=occParamText(c.strategy);
+      });
+    }
+    function syncOccCheckAll(){
+      var all=document.getElementById('occCheckAll');
+      var rows=occRows().filter(function(tr){return tr.style.display!=='none';});
+      var n=rows.filter(function(tr){return occBox(tr).checked;}).length;
+      all.checked=rows.length>0&&n===rows.length;
+      all.indeterminate=n>0&&n<rows.length;
+    }
+    var occFilterApplied='';
+    function applyOccFilter(silent){
+      var q=document.getElementById('qOccStrategy').value,n=0;
+      if(!q&&!occFilterApplied){if(silent!==true)notify('已查询');return;}
+      occFilterApplied=q;
+      occRows().forEach(function(tr){
+        var c=occCustomers[occRowId(tr)];
+        var show=!q||(c&&c.strategy===q);
+        tr.style.display=show?'':'none';
+        if(show)n++;else occBox(tr).checked=false;
+      });
+      syncOccCheckAll();
+      if(silent!==true)notify(q?'已查询：'+q+' '+n+' 个客户':'已查询');
+    }
+    function resetOccFilter(){
+      document.getElementById('qOccStrategy').value='';
+      applyOccFilter(true);
+      notify('筛选已重置');
+    }
+    function syncOccFormHint(){
+      var prefix=document.getElementById('custOccStrategy')?'custOcc':'occ';
+      var sel=document.getElementById(prefix+'Strategy');
+      if(!sel)return;
+      var name=sel.value,s=OCC_STRATEGIES[name];
+      if(!s){
+        document.getElementById(prefix+'Hint').textContent='所选客户当前策略不一致，请选择要统一维护的策略。';
+        document.getElementById(prefix+'Param').value='';
+        document.getElementById(prefix+'Preview').textContent='选择策略后显示计算预览';
+        document.querySelectorAll('[data-occ-next]').forEach(function(el){el.textContent='—';});
+        return;
+      }
+      document.getElementById(prefix+'Hint').textContent=s.tip+" 适用："+s.fit+"。";
+      document.getElementById(prefix+'Param').value=occParamText(name);
+      document.getElementById(prefix+'Preview').innerHTML=occPreview(name,occConfig[name]);
+      document.querySelectorAll('[data-occ-next]').forEach(function(el){el.innerHTML=occTag(name);});
+    }
+
+    function openOccConfig(){
+      var cards=OCC_CONFIG_NAMES.map(function(name){
+        var s=OCC_STRATEGIES[name],c=occConfig[name];
+        var used=Object.keys(occCustomers).filter(function(id){return occCustomers[id].strategy===name;}).length;
+        var fields=OCC_FIELDS.map(function(f){
+          return '<div class="fi"><label class="req" for="occCfg-'+s.key+'-'+f.k+'">'+f.label+'</label><input id="occCfg-'+s.key+'-'+f.k+'" type="number" min="0" step="'+f.step+'" value="'+c[f.k]+'" oninput="syncOccConfig()" /></div>';
+        }).join('');
+        return '<div class="occ-card" data-occ-card="'+s.key+'"><h4>'+name+(name===OCC_DEFAULT?' <span class="tag t-b">默认</span>':'')+' <span class="muted" style="font-weight:400;font-size:12px;margin-left:auto">当前 '+used+' 个客户使用</span></h4>'+
+          '<p class="occ-desc">'+s.tip+' 适用：'+s.fit+'。</p><div class="grid2">'+fields+'</div>'+
+          '<div class="occ-err" id="occErr-'+s.key+'"></div><div class="formula-box" id="occCfgPreview-'+s.key+'"></div></div>';
+      }).join('');
+      openModal("资金占用策略配置",
+        '<div class="notice">在这里同时配置两套计费策略。客户列表默认使用标准策略；需要更换时，在列表单条维护或勾选客户后批量维护。「不计费」无需配置参数。</div>'+
+        '<div class="occ-pair">'+cards+'</div>',
+        '<button class="btn" onclick="closeModal()">取消</button><button class="btn primary" id="btnOccConfigSave" onclick="saveOccConfig()">保存</button>');
+      syncOccConfig();
+    }
+    function readOccConfig(name){
+      var key=OCC_STRATEGIES[name].key,c={},err='';
+      OCC_FIELDS.forEach(function(f){
+        var raw=document.getElementById('occCfg-'+key+'-'+f.k).value.trim();
+        var v=Number(raw);
+        if(!err){
+          if(raw===''||!isFinite(v))err='请填写'+f.label;
+          else if(v<0)err=f.label+'不能小于 0';
+          else if((f.k==='free'||f.k==='cap')&&!Number.isInteger(v))err=f.label+'须为整数';
+          else if((f.k==='rate1'||f.k==='rate2')&&v>100)err=f.label+'不能大于 100';
+        }
+        c[f.k]=v;
+      });
+      if(!err&&c.cap<=c.free)err='第一档上限须大于免计天数';
+      return {value:c,err:err};
+    }
+    function syncOccConfig(){
+      OCC_CONFIG_NAMES.forEach(function(name){
+        var key=OCC_STRATEGIES[name].key,r=readOccConfig(name);
+        document.getElementById('occErr-'+key).textContent=r.err;
+        document.getElementById('occCfgPreview-'+key).innerHTML=r.err?'参数填写正确后显示计算预览':occPreview(name,r.value);
+      });
+    }
+    function saveOccConfig(){
+      var next={},bad='';
+      OCC_CONFIG_NAMES.forEach(function(name){var r=readOccConfig(name);next[name]=r.value;if(r.err&&!bad)bad=name+'：'+r.err;});
+      if(bad){syncOccConfig();notify(bad);return;}
+      occConfig=next;
+      renderOccList();
+      closeModal();
+      notify('已保存标准策略和分段策略（演示）');
+    }
+
+    function openOccStrategy(id){openOccAssign([id],false);}
+    function openOccBatch(){
+      var ids=occRows().filter(function(tr){return tr.style.display!=='none'&&occBox(tr).checked;}).map(occRowId).filter(Boolean);
+      if(!ids.length){notify('请先勾选要维护的客户');return;}
+      openOccAssign(ids,true);
+    }
+    function openOccAssign(ids,batch){
+      occEditing=ids.slice();
+      var first=occCustomers[ids[0]].strategy;
+      var same=ids.every(function(id){return occCustomers[id].strategy===first;});
+      var rows=ids.map(function(id){
+        var c=occCustomers[id];
+        return '<tr><td>'+c.code+'</td><td>'+c.name+'</td><td>'+occTag(c.strategy)+'</td><td data-occ-next></td></tr>';
+      }).join('');
+      openModal(batch?'批量维护计费策略（'+ids.length+' 个客户）':'维护计费策略 · '+occCustomers[ids[0]].name,
+        '<div class="occ-list"><table><thead><tr><th>客户代码</th><th>客户简称</th><th>当前策略</th><th>维护后</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+        '<div class="grid2"><div class="fi"><label class="req" for="occStrategy">计费策略</label><select id="occStrategy" onchange="syncOccFormHint()">'+(same?'':'<option value="" selected disabled>请选择</option>')+occOptions(same?first:'')+'</select><div class="hint" id="occHint"></div></div>'+
+        '<div class="fi"><label>策略参数</label><input id="occParam" readonly /><div class="hint">参数在「资金占用策略配置」中统一维护。</div></div></div>'+
+        '<div class="formula-box" id="occPreview"></div>',
+        '<button class="btn" onclick="closeModal()">取消</button><button class="btn primary" id="btnOccAssignSave" onclick="saveOccAssign()">保存</button>');
       syncOccFormHint();
     }
+    function saveOccAssign(){
+      var name=document.getElementById('occStrategy').value;
+      if(!name){notify('请选择计费策略');return;}
+      occEditing.forEach(function(id){occCustomers[id].strategy=name;});
+      var n=occEditing.length;
+      renderOccList();
+      if(occFilterApplied)applyOccFilter(true);
+      closeModal();
+      notify('已将 '+n+' 个客户的计费策略维护为'+name+'（演示）');
+    }
+    (function initOcc(){
+      var table=document.querySelector('table[aria-label="客户列表"]');
+      table.addEventListener('change',function(e){
+        if(e.target.id==='occCheckAll'){
+          occRows().forEach(function(tr){if(tr.style.display!=='none')occBox(tr).checked=e.target.checked;});
+        }
+        syncOccCheckAll();
+      });
+      renderOccList();
+      syncOccCheckAll();
+      if(location.hash==='#occ5'){
+        window.addEventListener('load',function(){
+          var wrap=table.closest('.table-wrap');
+          var head=table.tHead.rows[0];
+          var nameIdx=[...head.cells].findIndex(function(th){return th.textContent.trim()==='客户简称';});
+          var checkW=head.cells[0].offsetWidth,nameW=head.cells[nameIdx].offsetWidth;
+          [...table.rows].forEach(function(tr){
+            tr.cells[0].classList.add('occ-pin');tr.cells[0].style.left='0px';
+            tr.cells[nameIdx].classList.add('occ-pin','occ-pin-end');tr.cells[nameIdx].style.left=checkW+'px';
+          });
+          var col=document.getElementById('occColHead');
+          wrap.scrollLeft=Math.max(0,col.getBoundingClientRect().left-table.getBoundingClientRect().left-checkW-nameW);
+        });
+      }
+    })();
 
     function openEdit(){openAdd('edit')}
     function openImageOcr(){
